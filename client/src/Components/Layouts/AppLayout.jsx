@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { NavLink, Outlet, Link } from "react-router-dom";
 import { UserButton } from "@clerk/clerk-react";
+import { useAppAuth } from "../../api/auth-context";
+import DemoBanner from "../DemoBanner";
 
 import SearchModal from "../SearchModal";
 import NotificationDropdown from "../Notification/NotificationDropdown";
@@ -66,6 +68,7 @@ const navItems = [
 ];
 
 const AppLayout = () => {
+  const { isSignedIn, isDemo } = useAppAuth();
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -234,6 +237,7 @@ const AppLayout = () => {
               />
             </div>
 
+            {isSignedIn && (
             <div className="h-8 w-8 rounded-full border border-white/10 flex items-center justify-center hover:border-emerald-500/50 transition-colors">
               <UserButton
                 afterSignOutUrl="/"
@@ -246,8 +250,10 @@ const AppLayout = () => {
                 }}
               />
             </div>
+            )}
           </div>
         </header>
+        {isDemo && <DemoBanner />}
 
         <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-8 relative">
           <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-3xl h-96 bg-[radial-gradient(ellipse_at_top,var(--tw-gradient-stops))] from-emerald-900/10 via-transparent to-transparent pointer-events-none blur-3xl z-0"></div>

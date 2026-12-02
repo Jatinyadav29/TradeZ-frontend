@@ -13,7 +13,6 @@ const Dashboard = () => {
     trades,
     accountBalance,
     startingBalance,
-    tradingDays,
     dailyLossLimit,
     currentDailyLoss,
     maxLossLimit,

@@ -5,14 +5,10 @@ import {
   Navigate,
   Outlet,
 } from "react-router-dom";
-import {
-  ClerkProvider,
-  SignedIn,
-  SignedOut,
-  RedirectToSignIn,
-  SignIn,
-  SignUp,
-} from "@clerk/clerk-react";
+import { ClerkProvider, RedirectToSignIn, SignIn, SignUp } from "@clerk/clerk-react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AuthBridge } from "./api/auth";
+import { useAppAuth } from "./api/auth-context";
 import { dark } from "@clerk/themes";
 import { Provider } from "react-redux";
 import { store } from "./store/store";
@@ -25,15 +21,21 @@ import Dashboard from "./Pages/Dashboard";
 import Trades from "./Pages/Trades";
 import Market from "./Pages/Market";
 
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      refetchOnWindowFocus: false,
+      retry: (count, err) => count < 2 && !(err?.status >= 400 && err?.status < 500),
+    },
+  },
+});
+
+/** Signed-in users and demo visitors can enter /app. */
 const ProtectedRoute = ({ children }) => {
-  return (
-    <>
-      <SignedIn>{children}</SignedIn>
-      <SignedOut>
-        <RedirectToSignIn />
-      </SignedOut>
-    </>
-  );
+  const { isLoaded, canAccessApp } = useAppAuth();
+  if (!isLoaded) return <div className="min-h-screen bg-[#050505]" />;
+  return canAccessApp ? children : <RedirectToSignIn />;
 };
 
 const router = createBrowserRouter([
@@ -114,9 +116,13 @@ const App = () => {
         },
       }}
     >
-      <Provider store={store}>
-        <RouterProvider router={router} />
-      </Provider>
+      <QueryClientProvider client={queryClient}>
+        <AuthBridge>
+          <Provider store={store}>
+            <RouterProvider router={router} />
+          </Provider>
+        </AuthBridge>
+      </QueryClientProvider>
     </ClerkProvider>
   );
 };

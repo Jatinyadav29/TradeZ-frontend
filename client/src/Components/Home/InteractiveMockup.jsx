@@ -30,7 +30,7 @@ const chartData = {
 const InteractiveMockup = () => {
   const [activeTimeframe, setActiveTimeframe] = useState("1D");
   const [hoverIndex, setHoverIndex] = useState(null);
-  const containerRef = useRef(null);
+  const _containerRef = useRef(null);
 
   const currentData = chartData[activeTimeframe];
   const points = currentData.data;
