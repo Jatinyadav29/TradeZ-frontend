@@ -1,0 +1,67 @@
+// API shape → the shape existing components already render (keeps components unchanged).
+
+export function toUiTrade(t) {
+  const status = t.pnl > 0 ? "Win" : t.pnl < 0 ? "Loss" : "BE";
+  return {
+    ...t,
+    id: t._id,
+    asset: t.symbol,
+    type: t.side === "long" ? "Long" : "Short",
+    entry: t.entryPrice,
+    exit: t.exitPrice,
+    pnl: t.pnl,
+    status,
+    date: t.closedAt,
+  };
+}
+
+/** For the edit form: API trade → form values (datetime-local strings). */
+export function toFormValues(t) {
+  const local = (iso) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    const off = d.getTimezoneOffset() * 60_000;
+    return new Date(d.getTime() - off).toISOString().slice(0, 16);
+  };
+  return {
+    symbol: t?.symbol ?? "",
+    assetClass: t?.assetClass ?? "forex",
+    side: t?.side ?? "long",
+    entryPrice: t?.entryPrice ?? "",
+    exitPrice: t?.exitPrice ?? "",
+    qty: t?.qty ?? "",
+    stopLoss: t?.stopLoss ?? "",
+    takeProfit: t?.takeProfit ?? "",
+    fees: t?.fees ?? 0,
+    openedAt: local(t?.openedAt),
+    closedAt: local(t?.closedAt),
+    setup: t?.setup ?? "",
+    tags: (t?.tags ?? []).join(", "),
+    notes: t?.notes ?? "",
+  };
+}
+
+/** Form values → API body. Empty optional numbers become null; never sends pnl. */
+export function fromFormValues(v) {
+  const num = (x) => (x === "" || x === null || x === undefined ? undefined : Number(x));
+  const optional = (x) => (x === "" || x === null || x === undefined ? null : Number(x));
+  return {
+    symbol: v.symbol.trim(),
+    assetClass: v.assetClass,
+    side: v.side,
+    entryPrice: num(v.entryPrice),
+    exitPrice: num(v.exitPrice),
+    qty: num(v.qty),
+    stopLoss: optional(v.stopLoss),
+    takeProfit: optional(v.takeProfit),
+    fees: num(v.fees) ?? 0,
+    openedAt: v.openedAt ? new Date(v.openedAt).toISOString() : undefined,
+    closedAt: v.closedAt ? new Date(v.closedAt).toISOString() : undefined,
+    setup: v.setup.trim() || undefined,
+    tags: v.tags
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    notes: v.notes.trim() || undefined,
+  };
+}

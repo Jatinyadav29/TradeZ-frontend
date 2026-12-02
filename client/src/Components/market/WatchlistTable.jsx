@@ -3,7 +3,7 @@ import { LineChart, Line, ResponsiveContainer, YAxis } from "recharts";
 
 const generateSparkline = (startPrice, volatility, trend) => {
   let currentPrice = startPrice;
-  return Array.from({ length: 20 }).map((_, i) => {
+  return Array.from({ length: 20 }).map(() => {
     currentPrice = currentPrice + (Math.random() - 0.5) * volatility + trend;
     return { price: currentPrice };
   });

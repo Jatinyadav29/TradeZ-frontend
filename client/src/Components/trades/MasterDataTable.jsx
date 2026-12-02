@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 
-const MasterDataTable = ({ trades }) => {
+const MasterDataTable = ({ trades, onEdit, onDelete }) => {
+  const hasActions = !!(onEdit || onDelete);
   const [expandedRows, setExpandedRows] = useState(new Set());
 
   const toggleRow = (id) => {
@@ -64,6 +65,11 @@ const MasterDataTable = ({ trades }) => {
               Status
             </th>
 
+            {hasActions && (
+              <th className="py-3 sm:py-4 px-2 sm:px-4 text-[10px] font-bold uppercase tracking-widest text-right">
+                <span className="sr-only">Actions</span>
+              </th>
+            )}
             <th className="lg:hidden py-3 sm:py-4 px-2 sm:px-4 w-6 sm:w-8"></th>
           </tr>
         </thead>
@@ -79,7 +85,7 @@ const MasterDataTable = ({ trades }) => {
               hour: "2-digit",
               minute: "2-digit",
             });
-            const isWin = trade.status === "Win";
+            const isWin = trade.pnl >= 0;
             const isExpanded = expandedRows.has(trade.id);
 
             return (
@@ -160,6 +166,35 @@ const MasterDataTable = ({ trades }) => {
                       {trade.status}
                     </span>
                   </td>
+
+                  {hasActions && (
+                    <td className="py-2.5 sm:py-4 px-2 sm:px-4 text-right whitespace-nowrap">
+                      {onEdit && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEdit(trade);
+                          }}
+                          className="text-[10px] sm:text-xs font-bold text-gray-500 hover:text-emerald-400 px-1.5"
+                          aria-label={`Edit ${trade.asset} trade`}
+                        >
+                          Edit
+                        </button>
+                      )}
+                      {onDelete && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDelete(trade);
+                          }}
+                          className="text-[10px] sm:text-xs font-bold text-gray-500 hover:text-red-400 px-1.5"
+                          aria-label={`Delete ${trade.asset} trade`}
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </td>
+                  )}
 
                   <td className="lg:hidden py-2.5 sm:py-4 px-2 sm:px-4 text-right text-gray-500">
                     <svg
