@@ -13,12 +13,13 @@ The upgrade adds a real backend so every number on screen comes from an API.
 4. `docs/ARCHITECTURE.md` — stack, data model, API contract, pipelines, cache keys.
 5. `docs/DECISIONS.md` — settled decisions. Don't reopen them without a new ADR.
 
-## Repos
+## Repo layout (monorepo `Jatinyadav29/TradeZ-frontend`)
 
-| Repo                           | Role                                                                          |
-| ------------------------------ | ----------------------------------------------------------------------------- |
-| `Jatinyadav29/TradeZ-frontend` | React 19 + Vite (JS), Redux Toolkit, Clerk, Recharts, Tailwind v4 — on Vercel |
-| `Jatinyadav29/tradez-backend`  | Node + Express + TypeScript API (to be created in Phase 0/1) — on Render      |
+| Folder    | Role                                                                                           |
+| --------- | ---------------------------------------------------------------------------------------------- |
+| `client/` | React 19 + Vite (JS), TanStack Query, Redux (UI only), Clerk, Recharts — Vercel, root `client` |
+| `server/` | Node + Express 5 + TypeScript API — Render, root `server`                                      |
+| `docs/`   | Agent context: progress, rules, context, architecture, decisions                               |
 
 ## Commands (`cd server`)
 
@@ -35,7 +36,7 @@ npm run seed       # seed demo user with 2,000+ trades (needs MONGODB_URI)
 ## Commands (`cd client`)
 
 ```bash
-npm run dev | npm run build | npm run lint
+npm run dev | npm run build | npm run lint   # needs .env (see client/.env.example)
 ```
 
 ## Session protocol (short)
