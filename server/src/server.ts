@@ -2,9 +2,16 @@ import { env } from "./config/env.js";
 import { createApp } from "./app.js";
 import { connectDb, disconnectDb } from "./lib/db.js";
 import { clerkVerifier } from "./lib/clerk.js";
+import { createRedisCache, setCache } from "./lib/cache.js";
 
 async function main() {
   await connectDb(env.MONGODB_URI);
+  if (env.REDIS_URL) {
+    setCache(createRedisCache(env.REDIS_URL));
+    console.log("analytics cache: redis");
+  } else {
+    console.log("analytics cache: in-memory (set REDIS_URL to use Redis)");
+  }
   const app = createApp({
     verifyClerkToken: clerkVerifier(env.CLERK_SECRET_KEY),
     demoSecret: env.DEMO_JWT_SECRET,

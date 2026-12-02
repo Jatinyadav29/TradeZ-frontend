@@ -4,6 +4,7 @@ import { UserModel } from "../models/User.js";
 import { AppError } from "../lib/errors.js";
 import type { CreateAccountInput, UpdateAccountInput } from "../validators/account.js";
 import { ensureDefaultAccount } from "./user.service.js";
+import { notifyTradesChanged } from "./events.js";
 
 export async function listAccounts(userId: Types.ObjectId) {
   await resolveAccount(userId); // every user always has a default account (ADR-8)
@@ -37,6 +38,7 @@ export async function updateAccount(userId: Types.ObjectId, id: string, input: U
   account.set(rest);
   if (rules) account.set("rules", { ...account.toObject().rules, ...rules });
   await account.save();
+  await notifyTradesChanged(userId); // balance / rules feed analytics
   return account;
 }
 
