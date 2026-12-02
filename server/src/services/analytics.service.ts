@@ -192,7 +192,7 @@ export async function risk(userId: Types.ObjectId, accountId?: string, now = new
       run<{ pnl: number; trades: number }>(todayPipeline(c.scope, c.tz, today, now)),
       run<{ maxDrawdown: number; last: number }>(drawdownPipeline(c.scope)),
       run<{ netPnl: number }>([
-        ...summaryPipeline(c.scope, c.tz).slice(0, 1),
+        matchScope(c.scope),
         { $group: { _id: null, netPnl: { $sum: "$pnl" } } },
       ]),
     ]);
