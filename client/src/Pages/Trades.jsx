@@ -3,8 +3,13 @@ import TradesAnalytics from "../Components/trades/TradesAnalytics";
 import MasterDataTable from "../Components/trades/MasterDataTable";
 import TradeFormModal from "../Components/trades/TradeFormModal";
 import ImportModal from "../Components/trades/ImportModal";
-import { useDeleteTrade, useMe, useTradesInfinite } from "../api/hooks/useTrades";
+import {
+  useDeleteTrade,
+  useMe,
+  useTradesInfinite,
+} from "../api/hooks/useTrades";
 import { useAppAuth } from "../api/auth-context";
+import { useByAsset, useEquity } from "../api/hooks/useAnalytics";
 
 const selectCls =
   "bg-[#111] border border-white/10 rounded-lg py-2 px-3 text-xs sm:text-sm text-gray-200 focus:outline-none focus:border-emerald-500/50";
@@ -30,7 +35,12 @@ const Trades = () => {
   const me = useMe();
   const del = useDeleteTrade();
   const trades = query.data?.trades ?? [];
-  const startingBalance = me.data?.accounts?.[0]?.startingBalance ?? 0;
+  const equity = useEquity("ALL");
+  const assets = useByAsset();
+  const startingBalance =
+    equity.data?.startingBalance ??
+    me.data?.accounts?.[0]?.startingBalance ??
+    0;
 
   const openAdd = () => {
     setEditing(null);
@@ -41,7 +51,8 @@ const Trades = () => {
     setFormOpen(true);
   };
   const remove = (trade) => {
-    if (window.confirm(`Delete ${trade.symbol} trade? This can't be undone.`)) del.mutate(trade._id);
+    if (window.confirm(`Delete ${trade.symbol} trade? This can't be undone.`))
+      del.mutate(trade._id);
   };
 
   return (
@@ -55,7 +66,11 @@ const Trades = () => {
         </p>
       </div>
 
-      <TradesAnalytics trades={trades} startingBalance={startingBalance} />
+      <TradesAnalytics
+        equityPoints={equity.data?.points}
+        startingBalance={startingBalance}
+        assets={assets.data?.items}
+      />
 
       <div className="bg-[#0a0a0a] border border-white/5 rounded-t-2xl sm:rounded-t-[2rem] p-4 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 border-b-0 relative z-10">
         <div className="flex items-center gap-4 w-full sm:w-auto">
@@ -121,7 +136,8 @@ const Trades = () => {
             onClick={openAdd}
             disabled={isDemo}
             title={isDemo ? "Sign up to add your own trades" : undefined}
-            className="flex disabled:opacity-40 disabled:cursor-not-allowed items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 bg-emerald-500 hover:bg-emerald-400 text-black rounded-lg text-xs sm:text-sm font-black transition-colors shadow-[0_0_15px_rgba(16,185,129,0.2)] shrink-0">
+            className="flex disabled:opacity-40 disabled:cursor-not-allowed items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 bg-emerald-500 hover:bg-emerald-400 text-black rounded-lg text-xs sm:text-sm font-black transition-colors shadow-[0_0_15px_rgba(16,185,129,0.2)] shrink-0"
+          >
             <svg
               className="w-4 h-4"
               fill="none"
@@ -142,12 +158,22 @@ const Trades = () => {
 
       {showFilters && (
         <div className="bg-[#0a0a0a] border-x border-white/5 px-4 sm:px-6 pb-4 flex flex-wrap items-center gap-3 relative z-10">
-          <select className={selectCls} value={side} onChange={(e) => setSide(e.target.value)} aria-label="Side">
+          <select
+            className={selectCls}
+            value={side}
+            onChange={(e) => setSide(e.target.value)}
+            aria-label="Side"
+          >
             <option value="">All sides</option>
             <option value="long">Long</option>
             <option value="short">Short</option>
           </select>
-          <select className={selectCls} value={result} onChange={(e) => setResult(e.target.value)} aria-label="Result">
+          <select
+            className={selectCls}
+            value={result}
+            onChange={(e) => setResult(e.target.value)}
+            aria-label="Result"
+          >
             <option value="">All results</option>
             <option value="win">Wins</option>
             <option value="loss">Losses</option>
@@ -190,7 +216,11 @@ const Trades = () => {
         )}
       </div>
 
-      <TradeFormModal open={formOpen} onClose={() => setFormOpen(false)} trade={editing} />
+      <TradeFormModal
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        trade={editing}
+      />
       <ImportModal open={importOpen} onClose={() => setImportOpen(false)} />
     </div>
   );

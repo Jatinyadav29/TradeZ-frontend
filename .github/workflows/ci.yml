@@ -23,6 +23,8 @@ jobs:
       - run: npm test
       - run: npm run test:int
       - run: npm run build
+      - name: Benchmark analytics (in-memory MongoDB, results in job summary)
+        run: npm run bench
 
   client:
     runs-on: ubuntu-latest
@@ -38,6 +40,7 @@ jobs:
           cache-dependency-path: client/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm test
       - run: npm run build
         env:
           VITE_CLERK_PUBLISHABLE_KEY: pk_test_ci_placeholder

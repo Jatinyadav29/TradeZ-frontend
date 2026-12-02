@@ -1,121 +1,176 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 
 import StatsPanel from "../Components/dashboard/StatsPanel";
 import PerformanceChart from "../Components/dashboard/PerformanceChart";
 import TradingObjectives from "../Components/dashboard/TradingObjectives";
 import MonthlyPnL from "../Components/dashboard/MonthlyPnL";
-import HallOfFame from "../Components/dashboard/HallOfFame";
+import TopAssets from "../Components/dashboard/TopAssets";
 import OrderFlowPnL from "../Components/dashboard/OrderFlowPnL";
+import {
+  CardError,
+  CardSkeleton,
+} from "../Components/dashboard/DashboardStates";
+import {
+  useByAsset,
+  useCalendar,
+  useEquity,
+  useRecentTrades,
+  useRisk,
+  useSummary,
+} from "../api/hooks/useAnalytics";
+import { useMe } from "../api/hooks/useTrades";
 
+const thisMonth = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+};
+
+/** Every number on this page comes from /api/v1/analytics (Phase 2). */
 const Dashboard = () => {
-  const {
-    trades,
-    accountBalance,
-    startingBalance,
-    dailyLossLimit,
-    currentDailyLoss,
-    maxLossLimit,
-    leaderboard,
-  } = useSelector((state) => state.trades);
+  const accountId = useSelector((s) => s.ui.accountId) ?? undefined;
+  const [month, setMonth] = useState(thisMonth);
 
-  const metrics = useMemo(() => {
-    const totalTrades = trades.length;
-    const winningTrades = trades.filter((t) => t.status === "Win");
-    const losingTrades = trades.filter((t) => t.status === "Loss");
+  const summary = useSummary(accountId);
+  const equity = useEquity("ALL", accountId);
+  const risk = useRisk(accountId);
+  const calendar = useCalendar(month, accountId);
+  const assets = useByAsset(accountId);
+  const recent = useRecentTrades(8);
+  const me = useMe();
+  const account =
+    me.data?.accounts?.find((a) => a._id === accountId) ??
+    me.data?.accounts?.[0];
 
-    const winRate =
-      totalTrades > 0 ? (winningTrades.length / totalTrades) * 100 : 0;
-    const grossProfit = winningTrades.reduce((acc, t) => acc + t.pnl, 0);
-    const grossLoss = Math.abs(losingTrades.reduce((acc, t) => acc + t.pnl, 0));
-    const profitFactor =
-      grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : "MAX";
-    const totalPnL = accountBalance - startingBalance;
-    const roi = ((totalPnL / startingBalance) * 100).toFixed(2);
-
-    let runningBalance = startingBalance;
-    const reversedTrades = [...trades].reverse();
-    const chartData = [{ date: "Start", balance: startingBalance, pnl: 0 }];
-
-    reversedTrades.forEach((trade) => {
-      runningBalance += trade.pnl;
-      chartData.push({
-        date: new Date(trade.date).toLocaleDateString("en-US", {
+  const chartData = useMemo(() => {
+    const pts = equity.data?.points ?? [];
+    if (pts.length === 0) return [];
+    const start = {
+      date: "Start",
+      rawDate: null,
+      balance: equity.data.startingBalance,
+      pnl: 0,
+    };
+    return [
+      start,
+      ...pts.map((p) => ({
+        date: new Date(`${p.date}T00:00:00`).toLocaleDateString("en-US", {
           month: "short",
           day: "numeric",
         }),
-        balance: runningBalance,
-        pnl: trade.pnl,
-      });
+        rawDate: p.date,
+        balance: p.equity,
+        pnl: p.pnl,
+      })),
+    ];
+  }, [equity.data]);
+
+  const calendarDays = useMemo(() => {
+    const [y, m] = month.split("-").map(Number);
+    const daysInMonth = new Date(y, m, 0).getDate();
+    const byDate = new Map((calendar.data?.days ?? []).map((d) => [d.date, d]));
+    return Array.from({ length: daysInMonth }, (_, i) => {
+      const date = `${month}-${String(i + 1).padStart(2, "0")}`;
+      const d = byDate.get(date);
+      return {
+        day: i + 1,
+        date,
+        pnl: d?.pnl ?? 0,
+        hasTrades: !!d,
+        trades: d?.trades ?? 0,
+      };
     });
+  }, [calendar.data, month]);
 
-    const daysInMonth = 31;
-    const calendarDays = Array.from({ length: daysInMonth }, (_, i) => {
-      const dayNum = i + 1;
-      const dayTrades = trades.filter(
-        (t) =>
-          new Date(t.date).getDate() === dayNum &&
-          new Date(t.date).getMonth() === 4,
-      );
-      const dayPnL = dayTrades.reduce((sum, t) => sum + t.pnl, 0);
-      return { day: dayNum, pnl: dayPnL, hasTrades: dayTrades.length > 0 };
-    });
+  const recentExecutions = recent.data ?? [];
+  const maxAbsPnl = Math.max(
+    ...recentExecutions.map((t) => Math.abs(t.pnl)),
+    1,
+  );
 
-    const recentExecutions = trades.slice(0, 8);
-    const maxAbsPnl = Math.max(
-      ...recentExecutions.map((t) => Math.abs(t.pnl)),
-      1,
-    );
+  const shiftMonth = (delta) => {
+    const [y, m] = month.split("-").map(Number);
+    const d = new Date(y, m - 1 + delta, 1);
+    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+  };
 
-    return {
-      winRate,
-      profitFactor,
-      totalPnL,
-      roi,
-      chartData,
-      calendarDays,
-      recentExecutions,
-      maxAbsPnl,
-    };
-  }, [trades, accountBalance, startingBalance]);
+  const s = summary.data;
 
   return (
     <div className="w-full max-w-400 mx-auto space-y-6 sm:space-y-8 pb-12 animate-in fade-in duration-500">
-      <StatsPanel
-        accountBalance={accountBalance}
-        totalPnL={metrics.totalPnL}
-        roi={metrics.roi}
-        winRate={metrics.winRate}
-        tradesCount={trades.length}
-        profitFactor={metrics.profitFactor}
-      />
+      {summary.isError ? (
+        <CardError error={summary.error} onRetry={summary.refetch} />
+      ) : !s ? (
+        <CardSkeleton className="min-h-32" />
+      ) : (
+        <StatsPanel
+          accountBalance={s.balance}
+          totalPnL={s.netPnl}
+          roi={s.roi ?? 0}
+          winRate={s.winRate}
+          tradesCount={s.trades}
+          profitFactor={
+            s.profitFactor === null
+              ? s.trades
+                ? "MAX"
+                : "—"
+              : s.profitFactor.toFixed(2)
+          }
+        />
+      )}
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2 h-full">
-          <PerformanceChart chartData={metrics.chartData} />
+          {equity.isError ? (
+            <CardError error={equity.error} onRetry={equity.refetch} />
+          ) : !equity.data ? (
+            <CardSkeleton />
+          ) : (
+            <PerformanceChart chartData={chartData} />
+          )}
         </div>
         <div className="xl:col-span-1 h-full">
-          <TradingObjectives
-            dailyLossLimit={dailyLossLimit}
-            currentDailyLoss={currentDailyLoss}
-            maxLossLimit={maxLossLimit}
-          />
+          {risk.isError ? (
+            <CardError error={risk.error} onRetry={risk.refetch} />
+          ) : !risk.data ? (
+            <CardSkeleton />
+          ) : (
+            <TradingObjectives risk={risk.data} phase={account?.phase} />
+          )}
         </div>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2 h-full">
-          <MonthlyPnL calendarDays={metrics.calendarDays} />
+          {calendar.isError ? (
+            <CardError error={calendar.error} onRetry={calendar.refetch} />
+          ) : (
+            <MonthlyPnL
+              month={month}
+              calendarDays={calendarDays}
+              onPrev={() => shiftMonth(-1)}
+              onNext={() => shiftMonth(1)}
+              canGoNext={month < thisMonth()}
+            />
+          )}
         </div>
         <div className="xl:col-span-1 h-full">
-          <HallOfFame leaderboard={leaderboard} />
+          {assets.isError ? (
+            <CardError error={assets.error} onRetry={assets.refetch} />
+          ) : !assets.data ? (
+            <CardSkeleton />
+          ) : (
+            <TopAssets items={assets.data.items} />
+          )}
         </div>
       </div>
 
-      <OrderFlowPnL
-        recentExecutions={metrics.recentExecutions}
-        maxAbsPnl={metrics.maxAbsPnl}
-      />
+      {recentExecutions.length > 0 && (
+        <OrderFlowPnL
+          recentExecutions={recentExecutions}
+          maxAbsPnl={maxAbsPnl}
+        />
+      )}
     </div>
   );
 };

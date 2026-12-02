@@ -1,7 +1,20 @@
 import React from "react";
 
-const MonthlyPnL = ({ calendarDays }) => {
+const MonthlyPnL = ({
+  month,
+  calendarDays,
+  onPrev,
+  onNext,
+  canGoNext = true,
+}) => {
   const maxPnL = Math.max(...calendarDays.map((d) => Math.abs(d.pnl)), 1);
+  const [y, m] = month.split("-").map(Number);
+  const label = new Date(y, m - 1, 1).toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
+  // Monday-first grid: blank cells before day 1
+  const padCount = (new Date(y, m - 1, 1).getDay() + 6) % 7;
 
   return (
     <div className="h-full bg-[#0a0a0a] border border-white/5 rounded-2xl sm:rounded-[2rem] p-4 sm:p-6 shadow-2xl flex flex-col">
@@ -16,13 +29,22 @@ const MonthlyPnL = ({ calendarDays }) => {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-4 bg-[#111] border border-white/10 rounded-lg px-2 sm:px-3 py-1.5 sm:py-2">
-          <button className="text-gray-500 hover:text-white transition-colors p-1 active:scale-95">
+          <button
+            onClick={onPrev}
+            aria-label="Previous month"
+            className="text-gray-500 hover:text-white transition-colors p-1 active:scale-95"
+          >
             &lt;
           </button>
           <span className="text-white font-bold text-[11px] sm:text-sm whitespace-nowrap">
-            May 2026
+            {label}
           </span>
-          <button className="text-gray-500 hover:text-white transition-colors p-1 active:scale-95">
+          <button
+            onClick={onNext}
+            disabled={!canGoNext}
+            aria-label="Next month"
+            className="text-gray-500 hover:text-white transition-colors p-1 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
+          >
             &gt;
           </button>
         </div>
@@ -41,7 +63,7 @@ const MonthlyPnL = ({ calendarDays }) => {
         </div>
 
         <div className="grid grid-cols-7 flex-1 auto-rows-fr relative">
-          {Array.from({ length: 4 }).map((_, i) => (
+          {Array.from({ length: padCount }).map((_, i) => (
             <div
               key={`pad-${i}`}
               className="border-b border-r border-white/5 bg-[#0a0a0a]/50 min-h-14 sm:min-h-18 lg:min-h-20"

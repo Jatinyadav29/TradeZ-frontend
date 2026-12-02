@@ -93,7 +93,10 @@ Error shape: `{ error: { code, message, details? } }`. Success: plain JSON; list
 - Invalidation: `INCR an:{uid}:v` on any trade write; version is part of every key. Default TTL 10 min.
 - Use `$facet` where one screen needs several results.
 - All date grouping uses `users.settings.timezone`, never server time.
-- If Redis is down, compute directly (cache is an optimisation, never a dependency).
+- If Redis is down, compute directly (cache is an optimisation, never a dependency). No `REDIS_URL` → in-memory cache.
+- Responses carry `X-Cache: HIT|MISS`. Account edits also bump the version (balance/rules feed analytics).
+- Equity is one point per local day; the client filters 1W/1M/3M by date.
+- `npm run bench` (CI job summary) measures pipelines with/without indexes and the dashboard with/without cache.
 
 ## Env vars (backend)
 

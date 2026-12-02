@@ -14,18 +14,19 @@ const PerformanceChart = ({ chartData }) => {
 
   const filteredData = useMemo(() => {
     if (!chartData || chartData.length === 0) return [];
-
-    switch (activeRange) {
-      case "1W":
-        return chartData.slice(-7);
-      case "1M":
-        return chartData.slice(-15);
-      case "3M":
-        return chartData.slice(-45);
-      case "ALL":
-      default:
-        return chartData;
-    }
+    const days = { "1W": 7, "1M": 30, "3M": 90 }[activeRange];
+    if (!days) return chartData;
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - days);
+    const from = cutoff.toISOString().slice(0, 10);
+    const inRange = chartData.filter((p) => p.rawDate && p.rawDate >= from);
+    // Start the window from the last balance before it, so the line doesn't jump.
+    const before = chartData
+      .filter((p) => !p.rawDate || p.rawDate < from)
+      .at(-1);
+    return before
+      ? [{ ...before, date: "Start", pnl: 0 }, ...inRange]
+      : inRange;
   }, [activeRange, chartData]);
 
   const CustomTooltip = ({ active, payload, label }) => {
