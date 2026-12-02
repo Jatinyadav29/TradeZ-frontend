@@ -21,7 +21,9 @@ const Modal = ({ open, title, onClose, children, wide = false }) => {
         className={`w-full ${wide ? "max-w-3xl" : "max-w-xl"} max-h-[90vh] overflow-y-auto bg-[#0a0a0a] border border-white/10 rounded-2xl shadow-2xl shadow-emerald-900/10`}
       >
         <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-white/5 sticky top-0 bg-[#0a0a0a] z-10">
-          <h2 className="text-base sm:text-lg font-black text-white tracking-tight">{title}</h2>
+          <h2 className="text-base sm:text-lg font-black text-white tracking-tight">
+            {title}
+          </h2>
           <button
             onClick={onClose}
             className="w-8 h-8 rounded-lg hover:bg-white/5 text-gray-400 hover:text-white flex items-center justify-center"

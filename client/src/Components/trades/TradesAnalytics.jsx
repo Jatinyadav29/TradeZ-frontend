@@ -11,40 +11,27 @@ import {
   Cell,
 } from "recharts";
 
-const TradesAnalytics = ({ trades, startingBalance }) => {
+/** Equity curve + top assets from /analytics (whole history, not just the loaded page). */
+const TradesAnalytics = ({ equityPoints, startingBalance, assets }) => {
   const analyticsData = useMemo(() => {
-    if (!trades || trades.length === 0)
-      return { chartData: [], assetPerformance: [] };
-
-    let runningBalance = startingBalance;
-    const reversedTrades = [...trades].reverse();
-    const chartData = [{ name: "Start", balance: startingBalance, pnl: 0 }];
-
-    reversedTrades.forEach((trade, index) => {
-      runningBalance += trade.pnl;
-      chartData.push({
-        name: `Trade ${index + 1}`,
-        balance: runningBalance,
-        pnl: trade.pnl,
-        asset: trade.asset,
-      });
-    });
-
-    const assetPnl = {};
-    trades.forEach((trade) => {
-      assetPnl[trade.asset] = (assetPnl[trade.asset] || 0) + trade.pnl;
-    });
-
-    const assetPerformance = Object.keys(assetPnl)
-      .map((key) => ({
-        asset: key,
-        pnl: assetPnl[key],
-      }))
-      .sort((a, b) => b.pnl - a.pnl)
+    const points = equityPoints ?? [];
+    const chartData = [
+      { name: "Start", balance: startingBalance, pnl: 0 },
+      ...points.map((p) => ({
+        name: new Date(`${p.date}T00:00:00`).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+        }),
+        balance: p.equity,
+        pnl: p.pnl,
+        asset: `${p.trades} trade${p.trades === 1 ? "" : "s"}`,
+      })),
+    ];
+    const assetPerformance = (assets ?? [])
+      .map((a) => ({ asset: a.symbol, pnl: a.netPnl }))
       .slice(0, 5);
-
-    return { chartData, assetPerformance };
-  }, [trades, startingBalance]);
+    return { chartData: points.length ? chartData : [], assetPerformance };
+  }, [equityPoints, startingBalance, assets]);
 
   const CustomMiniTooltip = ({ active, payload }) => {
     if (active && payload && payload.length) {
@@ -102,10 +89,10 @@ const TradesAnalytics = ({ trades, startingBalance }) => {
         <div className="relative z-10 flex justify-between items-start mb-4">
           <div>
             <h3 className="text-lg font-black text-white tracking-tight">
-              Recent Equity Trend
+              Equity Curve
             </h3>
             <p className="text-[10px] sm:text-xs text-gray-500 mt-1 font-medium">
-              Performance over the last {trades.length} trades
+              Balance across {equityPoints?.length ?? 0} trading days
             </p>
           </div>
           <span className="bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 px-2 py-0.5 rounded text-[10px] font-bold uppercase flex items-center gap-1.5 shrink-0">

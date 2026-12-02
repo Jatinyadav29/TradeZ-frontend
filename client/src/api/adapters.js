@@ -43,8 +43,10 @@ export function toFormValues(t) {
 
 /** Form values → API body. Empty optional numbers become null; never sends pnl. */
 export function fromFormValues(v) {
-  const num = (x) => (x === "" || x === null || x === undefined ? undefined : Number(x));
-  const optional = (x) => (x === "" || x === null || x === undefined ? null : Number(x));
+  const num = (x) =>
+    x === "" || x === null || x === undefined ? undefined : Number(x);
+  const optional = (x) =>
+    x === "" || x === null || x === undefined ? null : Number(x);
   return {
     symbol: v.symbol.trim(),
     assetClass: v.assetClass,

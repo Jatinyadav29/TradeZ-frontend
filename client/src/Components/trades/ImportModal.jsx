@@ -23,8 +23,10 @@ const ImportModal = ({ open, onClose }) => {
       {!commit.data && (
         <>
           <p className="text-sm text-gray-400 mb-4">
-            Supports the MT5 <span className="text-gray-200">History → Positions</span> export, or any CSV
-            with columns for symbol, side, entry, exit, quantity, open time and close time.
+            Supports the MT5{" "}
+            <span className="text-gray-200">History → Positions</span> export,
+            or any CSV with columns for symbol, side, entry, exit, quantity,
+            open time and close time.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
             <input
@@ -44,7 +46,9 @@ const ImportModal = ({ open, onClose }) => {
               {preview.isPending ? "Reading…" : "Preview"}
             </button>
           </div>
-          {preview.error && <p className="text-sm text-red-400 mt-3">{preview.error.message}</p>}
+          {preview.error && (
+            <p className="text-sm text-red-400 mt-3">{preview.error.message}</p>
+          )}
         </>
       )}
 
@@ -52,14 +56,24 @@ const ImportModal = ({ open, onClose }) => {
         <div className="mt-6 space-y-4">
           <div className="grid grid-cols-3 gap-3 text-center">
             <Stat label="Ready" value={p.validCount} tone="text-emerald-400" />
-            <Stat label="Errors" value={p.errorCount} tone={p.errorCount ? "text-red-400" : "text-gray-400"} />
-            <Stat label="Format" value={p.format.toUpperCase()} tone="text-gray-200" />
+            <Stat
+              label="Errors"
+              value={p.errorCount}
+              tone={p.errorCount ? "text-red-400" : "text-gray-400"}
+            />
+            <Stat
+              label="Format"
+              value={p.format.toUpperCase()}
+              tone="text-gray-200"
+            />
           </div>
 
           {p.errors.length > 0 && (
             <div className="bg-red-500/5 border border-red-500/20 rounded-lg p-3 max-h-32 overflow-y-auto text-xs text-red-300 font-mono space-y-1">
               {p.errors.map((e) => (
-                <div key={`${e.row}-${e.message}`}>Row {e.row}: {e.message}</div>
+                <div key={`${e.row}-${e.message}`}>
+                  Row {e.row}: {e.message}
+                </div>
               ))}
             </div>
           )}
@@ -69,24 +83,45 @@ const ImportModal = ({ open, onClose }) => {
               <table className="w-full text-xs">
                 <thead className="text-gray-500 uppercase tracking-widest text-[10px]">
                   <tr className="border-b border-white/5">
-                    {["Symbol", "Side", "Qty", "Entry", "Exit", "Closed", "P&L"].map((h) => (
-                      <th key={h} className="py-2 px-3 text-left">{h}</th>
+                    {[
+                      "Symbol",
+                      "Side",
+                      "Qty",
+                      "Entry",
+                      "Exit",
+                      "Closed",
+                      "P&L",
+                    ].map((h) => (
+                      <th key={h} className="py-2 px-3 text-left">
+                        {h}
+                      </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5 text-gray-300 font-mono">
                   {p.sample.map((t, i) => {
-                    const pnl = (t.exitPrice - t.entryPrice) * t.qty * (t.side === "long" ? 1 : -1) - (t.fees ?? 0);
+                    const pnl =
+                      (t.exitPrice - t.entryPrice) *
+                        t.qty *
+                        (t.side === "long" ? 1 : -1) -
+                      (t.fees ?? 0);
                     return (
                       <tr key={i} title={t.warning ?? ""}>
-                        <td className="py-1.5 px-3 font-sans font-bold text-white">{t.symbol}</td>
+                        <td className="py-1.5 px-3 font-sans font-bold text-white">
+                          {t.symbol}
+                        </td>
                         <td className="py-1.5 px-3">{t.side}</td>
                         <td className="py-1.5 px-3">{t.qty}</td>
                         <td className="py-1.5 px-3">{t.entryPrice}</td>
                         <td className="py-1.5 px-3">{t.exitPrice}</td>
-                        <td className="py-1.5 px-3">{new Date(t.closedAt).toLocaleString()}</td>
-                        <td className={`py-1.5 px-3 ${pnl >= 0 ? "text-emerald-400" : "text-red-400"}`}>
-                          {fmt(pnl)}{t.warning ? " ⚠" : ""}
+                        <td className="py-1.5 px-3">
+                          {new Date(t.closedAt).toLocaleString()}
+                        </td>
+                        <td
+                          className={`py-1.5 px-3 ${pnl >= 0 ? "text-emerald-400" : "text-red-400"}`}
+                        >
+                          {fmt(pnl)}
+                          {t.warning ? " ⚠" : ""}
                         </td>
                       </tr>
                     );
@@ -102,7 +137,10 @@ const ImportModal = ({ open, onClose }) => {
           )}
 
           <div className="flex justify-end gap-3">
-            <button onClick={close} className="px-4 py-2.5 rounded-lg text-sm font-bold text-gray-300 bg-[#111] border border-white/10 hover:bg-white/5">
+            <button
+              onClick={close}
+              className="px-4 py-2.5 rounded-lg text-sm font-bold text-gray-300 bg-[#111] border border-white/10 hover:bg-white/5"
+            >
               Cancel
             </button>
             <button
@@ -110,17 +148,26 @@ const ImportModal = ({ open, onClose }) => {
               onClick={() => commit.mutate(p.batchId)}
               className="px-5 py-2.5 rounded-lg text-sm font-black text-black bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40"
             >
-              {commit.isPending ? "Importing…" : `Import ${p.validCount} trades`}
+              {commit.isPending
+                ? "Importing…"
+                : `Import ${p.validCount} trades`}
             </button>
           </div>
-          {commit.error && <p className="text-sm text-red-400">{commit.error.message}</p>}
+          {commit.error && (
+            <p className="text-sm text-red-400">{commit.error.message}</p>
+          )}
         </div>
       )}
 
       {commit.data && (
         <div className="text-center py-6">
-          <p className="text-2xl font-black text-emerald-400">{commit.data.imported} trades imported</p>
-          <button onClick={close} className="mt-6 px-5 py-2.5 rounded-lg text-sm font-black text-black bg-emerald-500 hover:bg-emerald-400">
+          <p className="text-2xl font-black text-emerald-400">
+            {commit.data.imported} trades imported
+          </p>
+          <button
+            onClick={close}
+            className="mt-6 px-5 py-2.5 rounded-lg text-sm font-black text-black bg-emerald-500 hover:bg-emerald-400"
+          >
             Done
           </button>
         </div>
@@ -132,7 +179,9 @@ const ImportModal = ({ open, onClose }) => {
 const Stat = ({ label, value, tone }) => (
   <div className="bg-[#111] border border-white/5 rounded-lg py-3">
     <div className={`text-xl font-black ${tone}`}>{value}</div>
-    <div className="text-[10px] text-gray-500 font-bold uppercase tracking-widest mt-1">{label}</div>
+    <div className="text-[10px] text-gray-500 font-bold uppercase tracking-widest mt-1">
+      {label}
+    </div>
   </div>
 );
 

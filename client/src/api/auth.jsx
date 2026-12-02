@@ -41,7 +41,10 @@ export function AuthBridge({ children }) {
   }, [isSignedIn, demo, queryClient]);
 
   const startDemo = useCallback(async () => {
-    const { token, expiresIn } = await api("/demo/session", { method: "POST", auth: false });
+    const { token, expiresIn } = await api("/demo/session", {
+      method: "POST",
+      auth: false,
+    });
     const session = { token, expiresAt: Date.now() + (expiresIn - 60) * 1000 };
     sessionStorage.setItem(DEMO_KEY, JSON.stringify(session));
     setTokenGetter(async () => token);
@@ -67,5 +70,7 @@ export function AuthBridge({ children }) {
     [isLoaded, isSignedIn, isDemo, startDemo, exitDemo],
   );
 
-  return <AppAuthContext.Provider value={value}>{children}</AppAuthContext.Provider>;
+  return (
+    <AppAuthContext.Provider value={value}>{children}</AppAuthContext.Provider>
+  );
 }

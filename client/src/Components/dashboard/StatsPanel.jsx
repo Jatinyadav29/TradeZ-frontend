@@ -22,6 +22,7 @@ const StatsPanel = ({
             $
             {accountBalance.toLocaleString(undefined, {
               minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
             })}
           </h2>
         </div>
@@ -34,11 +35,17 @@ const StatsPanel = ({
             <h2
               className={`text-2xl sm:text-3xl xl:text-4xl font-black tracking-tight truncate ${totalPnL >= 0 ? "text-emerald-400" : "text-red-400"}`}
             >
-              {totalPnL >= 0 ? "+" : ""}$
-              {totalPnL.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              {totalPnL >= 0 ? "+" : "-"}$
+              {Math.abs(totalPnL).toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
             </h2>
-            <span className="text-[10px] sm:text-xs text-emerald-500 font-extrabold bg-emerald-500/10 px-1.5 py-0.5 rounded-md w-fit">
-              +{roi}%
+            <span
+              className={`text-[10px] sm:text-xs font-extrabold px-1.5 py-0.5 rounded-md w-fit ${roi >= 0 ? "text-emerald-500 bg-emerald-500/10" : "text-red-400 bg-red-500/10"}`}
+            >
+              {roi >= 0 ? "+" : ""}
+              {Number(roi).toFixed(2)}%
             </span>
           </div>
         </div>

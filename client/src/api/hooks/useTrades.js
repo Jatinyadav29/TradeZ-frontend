@@ -1,4 +1,9 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { api } from "../client";
 import { toUiTrade } from "../adapters";
 
@@ -22,7 +27,11 @@ export function useTradesInfinite(filters = {}) {
 }
 
 export function useMe() {
-  return useQuery({ queryKey: ["me"], queryFn: () => api("/me"), staleTime: 5 * 60_000 });
+  return useQuery({
+    queryKey: ["me"],
+    queryFn: () => api("/me"),
+    staleTime: 5 * 60_000,
+  });
 }
 
 /** Any trade write invalidates trade lists and every analytics query. */
@@ -46,7 +55,8 @@ export function useCreateTrade() {
 export function useUpdateTrade() {
   const invalidate = useInvalidateTrades();
   return useMutation({
-    mutationFn: ({ id, body }) => api(`/trades/${id}`, { method: "PATCH", body }),
+    mutationFn: ({ id, body }) =>
+      api(`/trades/${id}`, { method: "PATCH", body }),
     onSuccess: invalidate,
   });
 }
@@ -73,7 +83,8 @@ export function useImportPreview() {
 export function useImportCommit() {
   const invalidate = useInvalidateTrades();
   return useMutation({
-    mutationFn: (batchId) => api(`/trades/import/${batchId}/commit`, { method: "POST" }),
+    mutationFn: (batchId) =>
+      api(`/trades/import/${batchId}/commit`, { method: "POST" }),
     onSuccess: invalidate,
   });
 }

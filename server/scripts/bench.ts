@@ -14,6 +14,8 @@ import { TradeModel } from "../src/models/Trade.js";
 import { UserModel } from "../src/models/User.js";
 import { AccountModel } from "../src/models/Account.js";
 import { equityPipeline, summaryPipeline, type Scope } from "../src/pipelines/index.js";
+import { generateDemoTrades } from "../src/lib/seed-data.js";
+import { deriveTradeFields } from "../src/lib/derive.js";
 
 const SECRET = "bench-demo-secret-bench-demo-secret-12345";
 const sizes = process.argv.slice(2).map(Number).filter(Boolean);
@@ -57,6 +59,28 @@ const app = createApp({
   rateLimit: false,
 });
 
+// Other users' trades share the collection, as in production — this is what indexes are for.
+const OTHER_USERS = 50;
+const PER_USER = 1000;
+await TradeModel.deleteMany({});
+for (let u = 0; u < OTHER_USERS; u++) {
+  const userId = new mongoose.Types.ObjectId();
+  const accountId = new mongoose.Types.ObjectId();
+  const docs = generateDemoTrades({
+    count: PER_USER,
+    seed: 1000 + u,
+    endDate: new Date("2026-11-30"),
+  }).map((t) => ({
+    ...t,
+    ...deriveTradeFields(t),
+    userId,
+    accountId,
+    tags: t.tags,
+    source: "manual",
+  }));
+  await TradeModel.collection.insertMany(docs);
+}
+
 const rows: string[] = [];
 for (const n of SIZES) {
   await seedDemo({ count: n, endDate: new Date("2026-11-30T00:00:00Z") });
@@ -94,7 +118,7 @@ for (const n of SIZES) {
 
 const where = process.env.MONGODB_URI ? "MONGODB_URI" : "in-memory MongoDB";
 const out = [
-  `### Analytics benchmark (${where}, p95 of ${RUNS} runs)`,
+  `### Analytics benchmark (${where}, p95 of ${RUNS} runs, ${(OTHER_USERS * PER_USER).toLocaleString("en-US")} other users' trades in the collection)`,
   "",
   "| Trades | Equity pipeline: no index → index | Summary pipeline: no index → index | Dashboard API (4 calls), no cache | Dashboard API, cache warm |",
   "| ---: | --- | --- | ---: | ---: |",
