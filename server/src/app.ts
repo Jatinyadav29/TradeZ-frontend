@@ -7,6 +7,7 @@ import { errorHandler, notFound } from "./middleware/error.js";
 import { meRouter } from "./routes/me.routes.js";
 import { tradesRouter } from "./routes/trades.routes.js";
 import { accountsRouter } from "./routes/accounts.routes.js";
+import { demoRouter } from "./routes/demo.routes.js";
 
 export interface AppDeps {
   verifyClerkToken: ClerkVerifier;
@@ -37,12 +38,14 @@ export function createApp(deps: AppDeps) {
     );
   }
 
+  v1.use("/demo", demoRouter(deps.demoSecret));
+
   // Everything below needs auth
   v1.use(requireAuth({ verifyClerkToken: deps.verifyClerkToken, demoSecret: deps.demoSecret }));
   v1.use(blockDemoWrites);
   v1.use("/me", meRouter);
   v1.use("/accounts", accountsRouter);
-  v1.use("/trades", tradesRouter);
+  v1.use("/trades", tradesRouter({ limitImports: deps.rateLimit !== false }));
 
   app.use("/api/v1", v1);
   app.use(notFound);
