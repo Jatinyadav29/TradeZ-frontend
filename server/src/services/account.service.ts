@@ -6,6 +6,7 @@ import type { CreateAccountInput, UpdateAccountInput } from "../validators/accou
 import { ensureDefaultAccount } from "./user.service.js";
 
 export async function listAccounts(userId: Types.ObjectId) {
+  await resolveAccount(userId); // every user always has a default account (ADR-8)
   return AccountModel.find({ userId, archived: false }).sort({ isDefault: -1, createdAt: 1 });
 }
 
