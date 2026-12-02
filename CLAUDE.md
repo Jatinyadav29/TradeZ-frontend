@@ -20,7 +20,7 @@ The upgrade adds a real backend so every number on screen comes from an API.
 | `Jatinyadav29/TradeZ-frontend` | React 19 + Vite (JS), Redux Toolkit, Clerk, Recharts, Tailwind v4 — on Vercel |
 | `Jatinyadav29/tradez-backend`  | Node + Express + TypeScript API (to be created in Phase 0/1) — on Render      |
 
-## Commands (backend)
+## Commands (`cd server`)
 
 ```bash
 npm run dev        # tsx watch src/server.ts
@@ -32,7 +32,7 @@ npm run lint       # eslint . && prettier --check .
 npm run seed       # seed demo user with 2,000+ trades (needs MONGODB_URI)
 ```
 
-## Commands (frontend)
+## Commands (`cd client`)
 
 ```bash
 npm run dev | npm run build | npm run lint

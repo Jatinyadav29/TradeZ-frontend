@@ -17,7 +17,7 @@ Portfolio-ready after Phase 2. Owner: Jatin (BCA 2026, job applications from Dec
 - [ ] Tests, CI/CD and a case-study README in place
 - [ ] Landing page only claims what the app does
 
-## Frontend facts (verified in repo, 2 Dec 2026)
+## Frontend facts (`client/`, verified 2 Dec 2026) — paths below are relative to `client/`
 
 - React 19 + Vite 7, **JavaScript (.jsx)**, Tailwind v4, shadcn, GSAP/Lenis, Recharts, React Router 7 (`createBrowserRouter`).
 - Auth: `@clerk/clerk-react`; `/app/*` wrapped in `ProtectedRoute` (`SignedIn` / `RedirectToSignIn`). Env: `VITE_CLERK_PUBLISHABLE_KEY`.

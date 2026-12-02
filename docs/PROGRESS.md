@@ -9,7 +9,8 @@ Task 1.3: Trades CRUD — Zod validators in `src/validators/trade.ts`, `services
 
 ## Blockers / needs Jatin
 
-- [ ] Create GitHub repo `tradez-backend` (or grant push access) — code is local only until then
+- [ ] Vercel: set project Root Directory to `client` (required after this restructure, or the next deploy fails)
+- [ ] Optional: rename GitHub repo `TradeZ-frontend` → `TradeZ`
 - [ ] MongoDB Atlas free cluster → `MONGODB_URI`
 - [ ] Upstash Redis → `REDIS_URL`
 - [ ] Clerk secret key → `CLERK_SECRET_KEY`
@@ -25,7 +26,8 @@ Task 1.3: Trades CRUD — Zod validators in `src/validators/trade.ts`, `services
 - [x] Auth middleware (Clerk verifier injected + demo JWT), demo read-only guard; `/health`, `/me`
 - [x] Central error middleware, Helmet, CORS (`CORS_ORIGIN`), rate limiter
 - [x] GitHub Actions: lint + typecheck + unit + integration + build on PR; Render deploy hook on `main`
-- [ ] Frontend: `src/api/client.js` (fetch wrapper adding Clerk token), TanStack Query provider → do with 1.8
+- [ ] Client lint has 6 pre-existing errors — fix, then enable `npm run lint` in CI client job
+- [ ] Frontend: `client/src/api/client.js` (fetch wrapper adding Clerk token), TanStack Query provider → do with 1.8
 
 ## Phase 1 — Real journal
 
@@ -69,7 +71,8 @@ Live market · AI + paper trading · Polish and ship.
 
 ## Session log (newest first)
 
-| Date       | Agent/session  | Done                                                                                                      | Next                   |
-| ---------- | -------------- | --------------------------------------------------------------------------------------------------------- | ---------------------- |
-| 2026-12-02 | Claude         | Phase 0 code scaffold; models 1.1; derive 1.2; 41 unit tests green; lint/typecheck/build green; 3 commits | 1.3 Trades CRUD (8 PM) |
-| 2026-12-02 | Claude (setup) | Created AI context files; verified frontend repo facts                                                    | Start Phase 1          |
+| Date       | Agent/session        | Done                                                                                                      | Next                   |
+| ---------- | -------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------- |
+| 2026-12-02 | Claude (restructure) | Monorepo: client/ + server/ (backend history kept via subtree), root CI, docs at root                     | 1.3 Trades CRUD        |
+| 2026-12-02 | Claude               | Phase 0 code scaffold; models 1.1; derive 1.2; 41 unit tests green; lint/typecheck/build green; 3 commits | 1.3 Trades CRUD (8 PM) |
+| 2026-12-02 | Claude (setup)       | Created AI context files; verified frontend repo facts                                                    | Start Phase 1          |

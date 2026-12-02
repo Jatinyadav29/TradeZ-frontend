@@ -26,7 +26,7 @@ API and worker never call each other; Redis is the only link.
 | Tests    | Vitest, Supertest, mongodb-memory-server                                                 |
 | CI/CD    | GitHub Actions (lint+test on PR) → Render deploy hook on `main`                          |
 
-## Backend folder layout
+## Backend folder layout (`server/`)
 
 ```
 src/
