@@ -1,0 +1,21 @@
+# Decisions (ADR log)
+
+Format: `ADR-n · date · decision — why`. Newest last. Status: accepted unless noted.
+
+- ~~ADR-1 · Separate `tradez-backend` repo~~ — superseded by ADR-13.
+- **ADR-2 · 2026-12-02 · Keep Clerk** — already working; own JWT auth is shown in Smart URL Manager. Backend verifies Clerk JWT.
+- **ADR-3 · 2026-12-02 · Demo login = own short-lived JWT** for a seeded read-only demo user — no Clerk account needed for visitors.
+- **ADR-4 · 2026-12-02 · Derive pnl / rMultiple / session on the server** — single source of truth; client values ignored.
+- **ADR-5 · 2026-12-02 · Analytics computed by aggregation pipelines, cached in Redis with a per-user version key** — no precomputed tables, nothing stored twice.
+- **ADR-6 · 2026-12-02 · TanStack Query for server state; Redux kept only for UI state** — frontend already uses Redux; avoids a rewrite.
+- **ADR-7 · 2026-12-02 · Frontend stays JavaScript** — TS migration is not in v1 scope.
+- **ADR-8 · 2026-12-02 · Multiple accounts in the data model, one default account in the v1 UI** — no schema migration later.
+- **ADR-9 · 2026-12-02 · CSV import supports MT5 history export first**, with a column-mapping step in preview.
+- **ADR-10 · 2026-12-02 · `qty` is stored in instrument units, not lots** — one P&L formula for all asset classes; CSV import converts lots × contract size.
+- **ADR-11 · 2026-12-02 · Tests split into unit (no DB) and integration (mongodb-memory-server)** — unit tests run in any sandbox; CI runs both.
+- **ADR-12 · 2026-12-02 · Clerk verifier injected into `createApp`** — tests use a fake verifier; no Clerk network calls in tests.
+- **ADR-13 · 2026-12-02 · Monorepo: `client/` + `server/` in `TradeZ-frontend`** — one repo, one PR per phase, shared docs; Vercel and Render each point at their folder.
+
+## Open
+
+- Forex/indices data provider — decide in Phase 3 after checking free-tier limits.
