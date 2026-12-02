@@ -1,18 +1,19 @@
 # Progress
 
-**Active phase:** Phase 2 — Analytics
-**Status:** in progress · **Last updated:** 2026-12-02
+**Active phase:** Phase 3 — Live market (not started)
+**Status:** Phases 0–2 code-complete; waiting on deploy setup · **Last updated:** 2026-12-02
 
 ## Next action
 
-Task 2.1: aggregation pipelines in `server/src/pipelines/` (pure stage builders), starting with summary + equity.
+Jatin: merge PRs #1 → #2 → #3 in order and do the Blockers below so the app runs live.
+Agent (next session): Phase 3, task 3.1 — `market-worker` with the Binance WebSocket; choose the forex/indices provider first (ADR open question).
 
 ## Blockers / needs Jatin
 
 - [ ] Vercel: set project Root Directory to `client` (required after this restructure, or the next deploy fails)
 - [ ] Optional: rename GitHub repo `TradeZ-frontend` → `TradeZ`
 - [ ] MongoDB Atlas free cluster → `MONGODB_URI`
-- [ ] Upstash Redis → `REDIS_URL`
+- [ ] Upstash Redis → `REDIS_URL` (optional: without it the API uses an in-memory cache)
 - [ ] Clerk secret key → `CLERK_SECRET_KEY`
 - [ ] Render web service + `RENDER_DEPLOY_HOOK` secret (can wait until end of Phase 2)
 - [ ] After Atlas is set up: `cd server && npm run seed` once so Explore Demo works (returns 503 `DEMO_NOT_SEEDED` until then)
@@ -46,15 +47,15 @@ Task 2.1: aggregation pipelines in `server/src/pipelines/` (pure stage builders)
 
 ## Phase 2 — Analytics
 
-- [ ] 2.1 Pipelines: summary, equity, calendar, by-asset, by-session, risk (pure builders in `pipelines/`)
-- [ ] 2.2 Snapshot tests on fixed seed (known win rate / profit factor)
-- [ ] 2.3 Redis cache layer with per-user version key + fallback when Redis is down
-- [ ] 2.4 `/analytics/*` routes
-- [ ] 2.5 Frontend hooks + adapters; replace every mock in `Dashboard.jsx` and dashboard components
-- [ ] 2.6 `TradingObjectives` reads account rules + `/analytics/risk`
-- [ ] 2.7 Remove `generateMockTrades` + mock fields from `tradeSlice.js`; hide `HallOfFame` leaderboard (no real users)
-- [ ] 2.8 Benchmark script: pipeline time with/without indexes and cache → record in Metrics
-- [ ] 2.9 Phase review: green checks, PR opened, PROGRESS updated
+- [x] 2.1 Pipelines: summary, equity, calendar, by-asset, by-session (`$facet`), risk (today + drawdown)
+- [x] 2.2 Pipelines checked against a plain-JS reference on the seeded dataset (integration tests)
+- [x] 2.3 Cache: Redis or in-memory, per-user version key, falls back to computing if the cache fails; `X-Cache` header
+- [x] 2.4 `/analytics/*` routes
+- [x] 2.5 Dashboard + Trades analytics read the API; client smoke tests
+- [x] 2.6 `TradingObjectives` reads account rules + `/analytics/risk`
+- [x] 2.7 Removed `tradeSlice` mocks and the fake leaderboard (replaced by Asset Performance)
+- [x] 2.8 Benchmark script runs in CI → Metrics below
+- [x] 2.9 Phase review: CI green, PR #3
 
 ## Phases 3–5 — later (see plan doc)
 
@@ -64,12 +65,18 @@ Live market · AI + paper trading · Polish and ship.
 
 ## Metrics (fill only with measured values)
 
-| Metric                                 | Before | After |
-| -------------------------------------- | ------ | ----- |
-| Dashboard API p95, 2k trades, no cache |        |       |
-| Dashboard API p95, cache warm          |        |       |
-| Equity pipeline, no index / index      |        |       |
-| Backend test coverage                  |        |       |
+Measured by `npm run bench` on the GitHub Actions runner, in-memory MongoDB, 50,000 other users' trades in the collection, p95 of 30 runs (2 Dec 2026). Re-run against Atlas after deploy.
+
+| Metric                                      | 2,200 trades             | 20,000 trades  |
+| ------------------------------------------- | ------------------------ | -------------- |
+| Equity pipeline, no index → index           | 18.4 → 7.6 ms            | 55.6 → 53.6 ms |
+| Summary pipeline, no index → index          | 17.7 → 6.4 ms            | 38.7 → 42.5 ms |
+| Dashboard API (4 analytics calls), no cache | 22.2 ms                  | 148.6 ms       |
+| Dashboard API, cache warm (in-memory)       | 10.4 ms                  | 18.0 ms        |
+| Backend tests                               | 81 unit + 30 integration |                |
+| Client tests                                | 6 smoke tests            |                |
+
+Note: at 20k trades for one user the index no longer helps the full-history pipelines (they read every trade of that user anyway); the cache is what keeps the dashboard fast.
 
 ## Session log (newest first)
 

@@ -21,14 +21,11 @@ Portfolio-ready after Phase 2. Owner: Jatin (BCA 2026, job applications from Dec
 
 - React 19 + Vite 7, **JavaScript (.jsx)**, Tailwind v4, shadcn, GSAP/Lenis, Recharts, React Router 7 (`createBrowserRouter`).
 - Auth: `@clerk/clerk-react`; `/app/*` wrapped in `ProtectedRoute` (`SignedIn` / `RedirectToSignIn`). Env: `VITE_CLERK_PUBLISHABLE_KEY`.
-- State: Redux Toolkit, one slice `src/store/tradeSlice.js`.
-- **Mock data locations (to remove in Phase 2):**
-  - `src/store/tradeSlice.js` → `generateMockTrades()` (60 trades), `accountBalance`, `startingBalance: 100000`, `tradingDays: 42`, `dailyLossLimit: 5000`, `currentDailyLoss: 1250`, `maxLossLimit: 10000`, `leaderboard` (pravatar).
-  - `src/Components/market/WatchlistTable.jsx` → hard-coded `marketData` + `generateSparkline()` (Phase 3).
-- Mock trade shape: `{ id, asset, type: "Long"|"Short", entry, exit, pnl, status: "Win"|"Loss", date }`.
-  API returns the richer shape (see ARCHITECTURE); map it in an adapter, don't rewrite components.
-- Metrics are computed client-side in `src/Pages/Dashboard.jsx` (`useMemo`) → move to API.
-- Dashboard components: `StatsPanel`, `PerformanceChart`, `TradingObjectives`, `MonthlyPnL`, `HallOfFame`, `OrderFlowPnL`.
+- State: TanStack Query for server data (`src/api/hooks`); Redux `uiSlice` for UI state only.
+- **Mock data:** dashboard/trades mocks removed in Phase 2. Still mocked: `src/Components/market/*` (Phase 3) and landing-page copy (Phase 5).
+- Components still render the old trade shape `{ id, asset, type, entry, exit, pnl, status, date }`; `toUiTrade()` produces it from the API trade.
+- Dashboard numbers come from `/api/v1/analytics/*`; `src/api/adapters.js` maps API → component shapes.
+- Dashboard components: `StatsPanel`, `PerformanceChart`, `TradingObjectives`, `MonthlyPnL`, `TopAssets`, `OrderFlowPnL`.
 - Trades components: `MasterDataTable`, `TradesAnalytics`.
 - `vercel.json` rewrites all routes to `index.html` (SPA).
 

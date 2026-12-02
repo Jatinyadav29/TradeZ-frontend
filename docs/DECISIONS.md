@@ -18,6 +18,9 @@ Format: `ADR-n · date · decision — why`. Newest last. Status: accepted unles
 - **ADR-14 · 2026-12-02 · Demo token kept in `sessionStorage`, 2h expiry** — closes with the tab; signing in clears it.
 - **ADR-15 · 2026-12-02 · MT5 import: commission + swap → `fees` (never negative)**; broker profit shown in preview only, with a warning if it differs from our P&L by >2%.
 - **ADR-16 · 2026-12-02 · Accounts are archived, not deleted** — trades keep a valid `accountId`.
+- **ADR-17 · 2026-12-02 · Fake leaderboard replaced by Asset Performance** — no real users to rank yet; a leaderboard needs opt-in.
+- **ADR-18 · 2026-12-02 · Drawdown measured on closed-trade equity from the running peak (peak ≥ starting balance)**; prop-style "max overall loss" uses current drawdown.
+- **ADR-19 · 2026-12-02 · Client smoke tests with Vitest + Testing Library on mocked API fixtures** — catches broken wiring without Clerk or a DB.
 
 ## Open
 
