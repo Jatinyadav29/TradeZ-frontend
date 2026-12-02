@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import ExploreDemoButton from "../ExploreDemoButton";
 
 const Hero = () => {
   return (
@@ -46,12 +47,7 @@ const Hero = () => {
           >
             Start Here
           </Link>
-          <Link
-            to="/sign-in"
-            className="px-8 py-3.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-full font-bold text-white text-sm transition-colors w-full sm:w-auto backdrop-blur-md"
-          >
-            Explore Demo
-          </Link>
+          <ExploreDemoButton className="px-8 py-3.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-full font-bold text-white text-sm transition-colors w-full sm:w-auto backdrop-blur-md disabled:opacity-60" />
         </div>
       </div>
 

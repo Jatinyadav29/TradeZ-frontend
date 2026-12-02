@@ -37,7 +37,7 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
       - run: npm ci
-      # Lint has 6 pre-existing errors; enable once fixed (see docs/PROGRESS.md)
+      - run: npm run lint
       - run: npm run build
         env:
           VITE_CLERK_PUBLISHABLE_KEY: pk_test_ci_placeholder
