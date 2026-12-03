@@ -66,6 +66,7 @@ Environment values (both options):
 - [ ] Development instance: nothing to configure for `*.vercel.app`
 - [ ] Every frontend origin you use (prod + previews) is covered by `CORS_ORIGIN` / `CORS_ORIGIN_REGEX`
 - [ ] Phase 3: `/app/market` shows live crypto (prices tick each second, no "Stale"), forex "Delayed" (or "Market closed" at weekends), and this week's calendar; the deploy log has `market: inline worker`
+- [ ] Phase 4: `ANTHROPIC_API_KEY` set on Render → deploy log has `insights: claude-opus-5-5, 5 generations/user/day`; `curl -s -H "Authorization: Bearer <demo token>" https://<service>.onrender.com/api/v1/insights` → `"source":"ai"` (first call takes a few seconds; `"reason":"llm_error"` = check the log line `insights: LLM call failed`)
       on Render — the API rejects Clerk tokens from other origins (`azp` check)
 
 ## 7. Smoke test

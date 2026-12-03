@@ -158,3 +158,28 @@ export function timezoneLabel(tz, at = new Date()) {
     return tz;
   }
 }
+
+const INSIGHT_REASON_NOTES = {
+  no_key: "AI is not configured — showing rule-based insights.",
+  daily_limit: "Daily AI limit reached — showing rule-based insights.",
+  llm_error: "AI was unavailable — showing rule-based insights.",
+  invalid_output: "AI answer failed our checks — showing rule-based insights.",
+};
+
+/** GET /insights → AI Insight card props. */
+export function toInsightCard(res) {
+  const isAi = res.source === "ai";
+  const n = res.tradeCount ?? 0;
+  return {
+    items: (res.items ?? []).map((it, i) => ({
+      ...it,
+      key: `${i}-${it.metric}`,
+    })),
+    isAi,
+    sourceLabel: isAi ? "AI" : "Rules",
+    basis: `From your last ${n.toLocaleString("en-US")} trade${n === 1 ? "" : "s"}`,
+    note: isAi ? null : (INSIGHT_REASON_NOTES[res.reason] ?? null),
+    model: res.model ?? null,
+    generatedAt: res.generatedAt ?? null,
+  };
+}

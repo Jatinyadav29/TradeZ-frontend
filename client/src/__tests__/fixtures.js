@@ -82,6 +82,29 @@ export const fixtures = {
       },
     ],
   },
+  "/insights": {
+    accountId: "a1",
+    items: [
+      {
+        title: "Losses cluster after losses",
+        body: "Win rate drops from 41.8% overall to 37.9% on the trade after two losses.",
+        severity: "warning",
+        metric: "behaviour.afterTwoLosses.winRate",
+      },
+      {
+        title: "Overlap is your best session",
+        body: "Overlap trades win 48% of the time versus 35% in Asia.",
+        severity: "good",
+        metric: "sessions.Overlap.winRate",
+      },
+    ],
+    source: "ai",
+    reason: null,
+    tradeCount: 42,
+    generatedAt: "2026-12-03T10:00:00.000Z",
+    model: "claude-opus-5-5",
+    promptVersion: "v1",
+  },
   "/trades": {
     items: [trade(1, 120), trade(2, -80), trade(3, 0)],
     nextCursor: null,

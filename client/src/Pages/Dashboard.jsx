@@ -7,6 +7,7 @@ import TradingObjectives from "../Components/dashboard/TradingObjectives";
 import MonthlyPnL from "../Components/dashboard/MonthlyPnL";
 import TopAssets from "../Components/dashboard/TopAssets";
 import OrderFlowPnL from "../Components/dashboard/OrderFlowPnL";
+import AIInsights from "../Components/dashboard/AIInsights";
 import EmptyTradesState from "../Components/trades/EmptyTradesState";
 import TradeFormModal from "../Components/trades/TradeFormModal";
 import ImportModal from "../Components/trades/ImportModal";
@@ -23,13 +24,14 @@ import {
   useSummary,
 } from "../api/hooks/useAnalytics";
 import { useMe } from "../api/hooks/useTrades";
+import { useInsights } from "../api/hooks/useInsights";
 
 const thisMonth = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 };
 
-/** Every number on this page comes from /api/v1/analytics (Phase 2). */
+/** Every number on this page comes from /api/v1/analytics (Phase 2); the AI Insight card from /insights. */
 const Dashboard = () => {
   const accountId = useSelector((s) => s.ui.accountId) ?? undefined;
   const [month, setMonth] = useState(thisMonth);
@@ -42,6 +44,7 @@ const Dashboard = () => {
   const calendar = useCalendar(month, accountId);
   const assets = useByAsset(accountId);
   const recent = useRecentTrades(8);
+  const insights = useInsights(accountId);
   const me = useMe();
   const account =
     me.data?.accounts?.find((a) => a._id === accountId) ??
@@ -175,6 +178,15 @@ const Dashboard = () => {
           )}
         </div>
       </div>
+
+      {!noTrades &&
+        (insights.isError ? (
+          <CardError error={insights.error} onRetry={insights.refetch} />
+        ) : !insights.data ? (
+          <CardSkeleton className="min-h-48" />
+        ) : (
+          <AIInsights card={insights.data} />
+        ))}
 
       {recentExecutions.length > 0 && (
         <OrderFlowPnL
