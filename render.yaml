@@ -1,0 +1,33 @@
+# Render Blueprint for the TradeZ API (Express + TypeScript in server/).
+# Render → New → Blueprint → pick this repo. Values marked sync:false are asked for once in the dashboard.
+services:
+  - type: web
+    name: tradez-api
+    runtime: node
+    plan: free
+    rootDir: server
+    # Dev deps (typescript) are needed to compile; NODE_ENV=production would otherwise skip them.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    # Deploys come from the CI deploy hook after tests pass on main (RENDER_DEPLOY_HOOK secret).
+    autoDeploy: false
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DEMO_JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
+      - key: CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: CORS_ORIGIN_REGEX
+        sync: false
