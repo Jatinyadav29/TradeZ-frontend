@@ -31,3 +31,17 @@ services:
         sync: false
       - key: CORS_ORIGIN_REGEX
         sync: false
+      # Market data (Phase 3). Inline worker by default (ADR-27). Free key from twelvedata.com;
+      # without it forex/ETF quotes show "unavailable" and crypto stays live.
+      - key: TWELVE_DATA_API_KEY
+        sync: false
+      - key: MARKET_WORKER
+        value: inline
+# Separate worker (paid Render plan, ADR-27): set MARKET_WORKER=off on tradez-api, give both REDIS_URL, and add
+#  - type: worker
+#    name: tradez-market-worker
+#    runtime: node
+#    plan: starter
+#    rootDir: server
+#    buildCommand: npm ci --include=dev && npm run build
+#    startCommand: npm run start:worker

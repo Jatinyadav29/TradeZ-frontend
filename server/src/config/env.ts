@@ -32,6 +32,18 @@ const schema = z.object({
         return z.NEVER;
       }
     }),
+  /** inline: market worker runs in this process (default, ADR-27). off: a separate `npm run worker` feeds Redis. */
+  MARKET_WORKER: z.enum(["inline", "off"]).default("inline"),
+  /** Twelve Data key for forex + index ETFs. Missing → those quotes are "unavailable"; crypto still live. */
+  TWELVE_DATA_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => v || undefined),
+  /** Minutes between Twelve Data quote polls (credit budget, ADR-28). */
+  MARKET_POLL_MINUTES: z.coerce.number().int().min(5).max(240).default(15),
+  BINANCE_WS_URL: z.string().url().default("wss://data-stream.binance.vision"),
+  BINANCE_API_URL: z.string().url().default("https://data-api.binance.vision"),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -56,6 +68,11 @@ export const ENV_KEYS = [
   "DEMO_JWT_SECRET",
   "CORS_ORIGIN",
   "CORS_ORIGIN_REGEX",
+  "MARKET_WORKER",
+  "TWELVE_DATA_API_KEY",
+  "MARKET_POLL_MINUTES",
+  "BINANCE_WS_URL",
+  "BINANCE_API_URL",
 ] as const;
 
 /** "KEY=set" / "KEY=missing" for each variable. Never includes a value. */

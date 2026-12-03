@@ -1,104 +1,20 @@
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import { LineChart, Line, ResponsiveContainer, YAxis } from "recharts";
+import { useMarketQuotes } from "../../api/hooks/useMarket";
 
-const generateSparkline = (startPrice, volatility, trend) => {
-  let currentPrice = startPrice;
-  return Array.from({ length: 20 }).map(() => {
-    currentPrice = currentPrice + (Math.random() - 0.5) * volatility + trend;
-    return { price: currentPrice };
-  });
-};
+const TABS = { Forex: "forex", Crypto: "crypto", Indices: "indices" };
 
-const marketData = {
-  Forex: [
-    {
-      symbol: "EUR/USD",
-      name: "Euro / US Dollar",
-      price: 1.0845,
-      change: 0.12,
-      sparkline: generateSparkline(1.08, 0.002, 0.0005),
-    },
-    {
-      symbol: "GBP/USD",
-      name: "British Pound / US Dollar",
-      price: 1.2673,
-      change: -0.08,
-      sparkline: generateSparkline(1.27, 0.003, -0.0002),
-    },
-    {
-      symbol: "USD/JPY",
-      name: "US Dollar / Japanese Yen",
-      price: 151.42,
-      change: 0.35,
-      sparkline: generateSparkline(150, 0.5, 0.1),
-    },
-    {
-      symbol: "AUD/USD",
-      name: "Australian Dollar / US Dollar",
-      price: 0.6541,
-      change: 0.05,
-      sparkline: generateSparkline(0.65, 0.002, 0),
-    },
-    {
-      symbol: "USD/CAD",
-      name: "US Dollar / Canadian Dollar",
-      price: 1.3582,
-      change: -0.15,
-      sparkline: generateSparkline(1.36, 0.002, -0.0005),
-    },
-  ],
-  Crypto: [
-    {
-      symbol: "BTC/USD",
-      name: "Bitcoin",
-      price: 64230.5,
-      change: 2.45,
-      sparkline: generateSparkline(62000, 500, 100),
-    },
-    {
-      symbol: "ETH/USD",
-      name: "Ethereum",
-      price: 3450.2,
-      change: 1.85,
-      sparkline: generateSparkline(3300, 30, 10),
-    },
-    {
-      symbol: "SOL/USD",
-      name: "Solana",
-      price: 145.6,
-      change: -0.5,
-      sparkline: generateSparkline(148, 2, -0.2),
-    },
-  ],
-  Indices: [
-    {
-      symbol: "US30",
-      name: "Wall Street 30",
-      price: 39150.2,
-      change: 0.45,
-      sparkline: generateSparkline(38900, 50, 10),
-    },
-    {
-      symbol: "NAS100",
-      name: "US Tech 100",
-      price: 18230.75,
-      change: 1.12,
-      sparkline: generateSparkline(18000, 30, 15),
-    },
-    {
-      symbol: "SPX500",
-      name: "US 500",
-      price: 5240.1,
-      change: 0.75,
-      sparkline: generateSparkline(5200, 10, 2),
-    },
-  ],
+/** Shown next to the name whenever a price isn't live (never a frozen number as live). */
+const STATUS_LABEL = {
+  delayed: "Delayed",
+  closed: "Market closed",
+  stale: "Stale",
+  unavailable: "Unavailable",
 };
 
 const WatchlistTable = () => {
   const [activeTab, setActiveTab] = useState("Forex");
-
-  const activeData = useMemo(() => marketData[activeTab], [activeTab]);
+  const { rows: activeData, isLoading, isError } = useMarketQuotes(TABS[activeTab]);
 
   return (
     <div className="h-full bg-[#0a0a0a] border border-white/5 rounded-2xl sm:rounded-[2rem] shadow-2xl flex flex-col overflow-hidden">
@@ -111,7 +27,7 @@ const WatchlistTable = () => {
         </p>
 
         <div className="flex items-center gap-2 mt-6 overflow-x-auto hide-scrollbar pb-1">
-          {Object.keys(marketData).map((tab) => (
+          {Object.keys(TABS).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -146,8 +62,16 @@ const WatchlistTable = () => {
             </tr>
           </thead>
           <tbody className="divide-y divide-white/5">
+            {(isLoading || isError) && (
+              <tr>
+                <td colSpan={4} className="py-8 px-6 text-center text-xs text-gray-500 font-medium">
+                  {isError ? "Market data is unavailable right now." : "Loading quotes…"}
+                </td>
+              </tr>
+            )}
             {activeData.map((asset) => {
-              const isPositive = asset.change >= 0;
+              const isPositive = asset.isUp;
+              const statusLabel = STATUS_LABEL[asset.status];
               const colorClass = isPositive
                 ? "text-emerald-400"
                 : "text-red-400";
@@ -165,23 +89,42 @@ const WatchlistTable = () => {
                       </span>
                       <span className="text-[10px] text-gray-500 font-medium truncate w-32 sm:w-auto">
                         {asset.name}
+                        {statusLabel && (
+                          <span
+                            data-testid={`status-${asset.symbol}`}
+                            className={
+                              asset.status === "stale"
+                                ? "text-yellow-500"
+                                : "text-gray-600"
+                            }
+                          >
+                            {" · "}
+                            {statusLabel}
+                          </span>
+                        )}
                       </span>
                     </div>
                   </td>
 
                   <td className="py-3 sm:py-4 px-6 text-right font-mono font-bold text-sm text-gray-200">
-                    {activeTab === "Crypto" && "$"}
-                    {asset.price.toLocaleString(undefined, {
-                      minimumFractionDigits: activeTab === "Forex" ? 4 : 2,
-                    })}
+                    {asset.price === null
+                      ? "—"
+                      : `${activeTab === "Forex" ? "" : "$"}${asset.price.toLocaleString(
+                          undefined,
+                          {
+                            minimumFractionDigits: asset.decimals,
+                            maximumFractionDigits: asset.decimals,
+                          },
+                        )}`}
                   </td>
 
                   <td className="py-3 sm:py-4 px-6 text-right">
                     <span
                       className={`inline-flex items-center justify-end font-mono font-black text-xs sm:text-sm ${colorClass}`}
                     >
-                      {isPositive ? "+" : ""}
-                      {asset.change}%
+                      {asset.changePercent === null
+                        ? "—"
+                        : `${isPositive ? "+" : ""}${asset.changePercent.toFixed(2)}%`}
                     </span>
                   </td>
 

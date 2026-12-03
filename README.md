@@ -43,12 +43,16 @@ Node 22, `DEMO_JWT_SECRET` generated). Fill the prompted values:
 | `CLERK_PUBLISHABLE_KEY` | matching `pk_test_…`                                                           |
 | `CORS_ORIGIN`           | `https://trade-z-frontend.vercel.app` (comma-separated, no trailing slash)     |
 | `CORS_ORIGIN_REGEX`     | optional, previews: `^https://trade-z-frontend-[a-z0-9-]+-SCOPE\.vercel\.app$` |
+| `TWELVE_DATA_API_KEY`   | free key from twelvedata.com (forex + index ETFs); empty → crypto only         |
 
 `autoDeploy` is off: CI deploys after tests pass on `main` via the `RENDER_DEPLOY_HOOK` GitHub secret
 (Render → service → Settings → Deploy Hook). The deploy log starts with `env: … =set/missing`,
 the database name, the cache kind and the allowed CORS origins (never values).
 Free instances sleep after 15 min idle; the first request takes ~50 s and the client shows
 "Server is waking up, retrying…".
+Market data runs inside the API (`MARKET_WORKER=inline`, ADR-27): crypto streams from Binance while the
+instance is awake; forex/ETF quotes and the calendar are restored from MongoDB on wake, so waking costs no
+Twelve Data credits. The log shows `market: inline worker, store=memory crypto=3 live …`.
 
 **4. Seed the demo** (once, from your laptop; Explore Demo returns 503 `DEMO_NOT_SEEDED` until then):
 

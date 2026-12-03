@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useAuth } from "@clerk/clerk-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, setTokenGetter } from "./client";
+import { reconnectQuoteSocket } from "./socket";
 import { withWakeRetry } from "./retry";
 import { AppAuthContext } from "./auth-context";
 
@@ -58,6 +59,8 @@ export function AuthBridge({ children }) {
     if (prev === authKey || prev === "loading") return;
     queryClient.removeQueries({ type: "inactive" });
     queryClient.resetQueries();
+    // The quote socket authenticated with the old token; reconnect with the new one.
+    reconnectQuoteSocket();
   }, [authKey, queryClient]);
 
   /** onRetry(attempt) fires while the server is waking up (first visit after it slept). */

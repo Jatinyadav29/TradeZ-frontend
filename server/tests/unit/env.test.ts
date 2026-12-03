@@ -25,3 +25,23 @@ describe("envPresence", () => {
     expect(out).not.toMatch(/hunter2|sk_test_secret|mongodb\+srv/);
   });
 });
+
+describe("market env", () => {
+  it("defaults to an inline worker on Binance's market-data hosts", () => {
+    const env = loadEnv({ NODE_ENV: "test" });
+    expect(env.MARKET_WORKER).toBe("inline");
+    expect(env.MARKET_POLL_MINUTES).toBe(15);
+    expect(env.BINANCE_WS_URL).toBe("wss://data-stream.binance.vision");
+    expect(env.TWELVE_DATA_API_KEY).toBeUndefined();
+  });
+  it("treats an empty Twelve Data key as missing", () => {
+    expect(
+      loadEnv({ NODE_ENV: "test", TWELVE_DATA_API_KEY: " " }).TWELVE_DATA_API_KEY,
+    ).toBeUndefined();
+  });
+  it("rejects a poll interval that would blow the free credit budget", () => {
+    expect(() => loadEnv({ NODE_ENV: "test", MARKET_POLL_MINUTES: "1" })).toThrow(
+      /MARKET_POLL_MINUTES/,
+    );
+  });
+});

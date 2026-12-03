@@ -10,6 +10,8 @@ import { accountsRouter } from "./routes/accounts.routes.js";
 import { demoRouter } from "./routes/demo.routes.js";
 import { analyticsRouter } from "./routes/analytics.routes.js";
 import { originMatcher } from "./lib/cors.js";
+import { marketRouter } from "./routes/market.routes.js";
+import { MemoryMarketStore, type MarketStore } from "./market/store.js";
 
 export interface AppDeps {
   verifyClerkToken: ClerkVerifier;
@@ -20,6 +22,8 @@ export interface AppDeps {
   isProd?: boolean;
   /** Disable in tests. */
   rateLimit?: boolean;
+  /** Market data (Phase 3). Defaults to an empty store: every quote "unavailable". */
+  market?: { store: MarketStore; pollMinutes: number };
 }
 
 export function createApp(deps: AppDeps) {
@@ -57,6 +61,10 @@ export function createApp(deps: AppDeps) {
   v1.use("/me", meRouter);
   v1.use("/accounts", accountsRouter);
   v1.use("/analytics", analyticsRouter);
+  v1.use(
+    "/market",
+    marketRouter(deps.market ?? { store: new MemoryMarketStore(), pollMinutes: 15 }),
+  );
   v1.use("/trades", tradesRouter({ limitImports: deps.rateLimit !== false }));
 
   app.use("/api/v1", v1);

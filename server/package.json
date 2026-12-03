@@ -1,7 +1,7 @@
 {
   "name": "tradez-backend",
   "version": "0.1.0",
-  "description": "TradeZ API \u2014 trading journal and analytics backend",
+  "description": "TradeZ API — trading journal and analytics backend",
   "main": "dist/server.js",
   "directories": {
     "doc": "docs"
@@ -10,6 +10,8 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
+    "worker": "tsx watch src/worker.ts",
+    "start:worker": "node dist/worker.js",
     "test": "vitest run --project unit",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
@@ -34,6 +36,7 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.1",
     "multer": "^2.5.0",
+    "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -47,6 +50,7 @@
     "eslint": "^10.16.0",
     "mongodb-memory-server": "^11.4.0",
     "prettier": "^3.10.1",
+    "socket.io-client": "^4.8.4",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
