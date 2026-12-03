@@ -1,6 +1,6 @@
 # Progress
 
-**Active phase:** Phase 3 — Live market (not started)
+**Active phase:** Phase 3 — Live market (in progress, branch `phase-3-market`)
 **Status:** Phases 0–2 code-complete and deployed; auth race fix merged (#8); default-account race + empty states on `fix-default-account-race` (PR open) · **Last updated:** 2026-12-03
 
 ## Next action
@@ -93,9 +93,22 @@ Prod (2026-12-03, Jatin): server, Clerk keys, CORS and `VITE_API_URL` verified w
 - [x] 2.8 Benchmark script runs in CI → Metrics below
 - [x] 2.9 Phase review: CI green, PR #3
 
-## Phases 3–5 — later (see plan doc)
+## Phase 3 — Live market (branch `phase-3-market`)
 
-Live market · AI + paper trading · Polish and ship.
+Design: ARCHITECTURE → Market data; ADR-26..29.
+
+- [ ] 3.1 Market core: instrument catalog, quote/candle/event types (Zod), `MarketStore` (memory + Redis), `MarketSnapshot` model, env vars
+- [ ] 3.2 Binance stream: combined `@ticker` WebSocket, 1 update/s/symbol throttle, backoff reconnect, silence watchdog; 7-day hourly sparklines from klines
+- [ ] 3.3 Twelve Data poller: forex + index ETFs, credit budget (8/min, 800/day), market-hours schedule, Mongo snapshots so restarts don't spend credits
+- [ ] 3.4 Economic calendar: ForexFactory weekly JSON → normalized events, refresh 6 h, last good copy in Mongo
+- [ ] 3.5 Worker runtime: `startMarketWorker`, `npm run worker` (Redis mode), inline mode in the API (default), startup report
+- [ ] 3.6 API: `GET /market/quotes?class=`, `GET /market/calendar?range=` (user timezone), Socket.IO gateway (handshake auth, rooms `quotes:{symbol}`)
+- [ ] 3.7 Client: market hooks + adapters + `useQuoteStream`; Watchlist, ticker and Economic Calendar read the API; stale indicator; tests
+- [ ] 3.8 Phase review: docs, measured quote latency, CI green, PR
+
+## Phases 4–5 — later (see plan doc)
+
+AI + paper trading · Polish and ship.
 
 ---
 

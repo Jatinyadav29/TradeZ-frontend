@@ -4,7 +4,7 @@
 
 ```
 Browser (React/Vite on Vercel)
-   │  HTTPS + Clerk JWT                 Socket.IO (Phase 3)
+   │  HTTPS + Clerk JWT                 Socket.IO quotes
    ▼                                        ▲
 tradez-api (Express+TS on Render) ──SUBSCRIBE quotes── Redis (Upstash)
    │                                        ▲
@@ -12,7 +12,7 @@ tradez-api (Express+TS on Render) ──SUBSCRIBE quotes── Redis (Upstash)
 MongoDB Atlas  ◄──────────────────  market-worker (Phase 3)
 ```
 
-API and worker never call each other; Redis is the only link.
+API and worker never call each other; the `MarketStore` (memory inline, Redis when separate) is the only link.
 
 ## Stack
 
@@ -75,6 +75,9 @@ All routes need a Clerk JWT except `/health` and `/demo/session`. Every query is
 | POST     | `/trades` · PATCH/DELETE `/trades/:id`                                                                                     | 1     |
 | POST     | `/trades/import` (multipart CSV → preview) · POST `/trades/import/:batchId/commit`                                         | 1     |
 | GET      | `/analytics/summary` · `/equity?range=1W\|1M\|3M\|ALL` · `/calendar?month=YYYY-MM` · `/by-asset` · `/by-session` · `/risk` | 2     |
+| GET      | `/market/quotes?class=forex\|crypto\|indices` (latest quote + 7-day sparkline, from the store, never a provider) | 3     |
+| GET      | `/market/calendar?range=today\|week` (events + local date/time in the user's timezone)                         | 3     |
+| WS       | Socket.IO on the same origin: `auth.token` in the handshake; `subscribe` / `unsubscribe` symbols → room `quotes:{symbol}`, event `quote` | 3 |
 
 Demo user is **read-only** (writes return 403 `DEMO_READ_ONLY`).
 Error shape: `{ error: { code, message, details? } }`. Success: plain JSON; lists `{ items, nextCursor }`.
@@ -97,6 +100,39 @@ Error shape: `{ error: { code, message, details? } }`. Success: plain JSON; list
 - Responses carry `X-Cache: HIT|MISS`. Account edits also bump the version (balance/rules feed analytics).
 - Equity is one point per local day; the client filters 1W/1M/3M by date.
 - `npm run bench` (CI job summary) measures pipelines with/without indexes and the dashboard with/without cache.
+
+## Market data (Phase 3)
+
+```
+                     ┌──────────────── market worker (src/market/worker.ts) ────────────────┐
+Binance WS ─ticks──► │ binance-stream (throttle 1/s/symbol, backoff, watchdog)              │
+Binance klines ────► │ candles (hourly closes, 7 d)                                          │
+Twelve Data ───────► │ twelvedata-poller (credit budget, market hours) ── snapshots ─► Mongo │
+ForexFactory JSON ─► │ calendar (6 h)                                  ── snapshots ─► Mongo │
+                     └───────────────────────────────┬──────────────────────────────────────┘
+                                                     │ MarketStore.setQuote / publish
+                              memory (inline, default)  |  Redis (MARKET_WORKER=off + npm run worker)
+                                                     ▼
+                     API: GET /market/* reads the store · Socket.IO gateway emits to quotes:{symbol}
+```
+
+- The worker and the API share only `MarketStore` (`getQuotes`, `setQuote`, `publish`, `subscribe`, candles, calendar).
+  Inline mode (default) runs the worker in the API process with an in-memory store — Render free has no background
+  workers and Upstash free can't take 1 tick/s. Separate mode: API `MARKET_WORKER=off`, worker `npm run worker`,
+  both with `REDIS_URL` (keys `quote:{symbol}`, `candles:{symbol}`, `calendar:week`, channel `quotes`). ADR-27.
+- Catalog (`src/market/catalog.ts`): crypto BTC, ETH, SOL (Binance `…USDT`); forex EUR/USD, GBP/USD, USD/JPY,
+  AUD/USD, USD/CAD; indices shown as ETFs SPY, DIA, QQQ (Twelve Data free has no index symbols, ADR-26).
+- Status per quote: `live` (crypto), `delayed` (polled), `stale` (no update within `staleAfterMs`: crypto 2 min,
+  polled 2 × interval + 5 min), `unavailable` (no data yet / provider off). The client re-checks staleness every 5 s
+  and never shows a frozen number as live.
+- Twelve Data budget (ADR-28): quote poll every 15 min while the market is open (forex Sun 22:00–Fri 22:00 UTC,
+  ETFs US session), sparklines every 6 h; ≈ 600 of 800 daily credits; a guard refuses calls over 8/min or 800/day.
+  Quotes and candles are saved as `marketsnapshots` so a restart (Render free sleeps) reuses them instead of
+  spending credits. No `TWELVE_DATA_API_KEY` → forex/indices `unavailable`, crypto still live.
+- Calendar: ForexFactory weekly JSON (forecast + previous; the free feed has no actual values), refreshed every 6 h,
+  last good copy in `marketsnapshots`. The API adds `localDate`/`localTime` in `users.settings.timezone`.
+- Socket.IO: handshake token verified with the same code as `requireAuth` (Clerk or demo); origins checked with the
+  CORS matcher; only catalog symbols can be subscribed.
 
 ## Env vars
 
