@@ -1,11 +1,11 @@
 # Progress
 
-**Active phase:** Phase 3 — Live market (code-complete on `phase-3-market`, PR open)
+**Active phase:** Phase 3 — Live market (code-complete, PR #10 open, CI green)
 **Status:** Phases 0–2 deployed; Phase 3 code-complete on `phase-3-market` (PR open), needs `TWELVE_DATA_API_KEY` on Render · **Last updated:** 2026-12-03
 
 ## Next action
 
-Jatin: review + merge the Phase 3 PR; add `TWELVE_DATA_API_KEY` (free, twelvedata.com) in Render; then open
+Jatin: review + merge PR #10 (Phase 3); add `TWELVE_DATA_API_KEY` (free, twelvedata.com) in Render; then open
 `/app/market` on prod (DEPLOY_CHECKLIST → Phase 3 line). If the deploy log says `no quote for SPY, DIA, QQQ`,
 the free plan has no ETFs either — tell the agent (fallback: hide the Indices tab or pick another source, new ADR).
 Still open from before: dedupe migration on prod + `/app/dashboard` Network check (Blockers).
@@ -109,7 +109,7 @@ Design: ARCHITECTURE → Market data; ADR-26..29.
 - [x] 3.5 Worker runtime: `startMarketWorker`, `npm run worker` (Redis mode), inline mode in the API (default), startup report
 - [x] 3.6 API: `GET /market/quotes?class=`, `GET /market/calendar?range=` (user timezone), Socket.IO gateway (handshake auth, rooms `quotes:{symbol}`)
 - [x] 3.7 Client: market hooks + adapters + `useQuoteStream`; Watchlist, ticker and Economic Calendar read the API; stale indicator; tests
-- [x] 3.8 Phase review: docs, measured quote latency (end-to-end run of the built server), PR — CI result on the PR
+- [x] 3.8 Phase review: docs, measured quote latency (end-to-end run of the built server), CI green, PR #10
 
 ## Phases 4–5 — later (see plan doc)
 
