@@ -20,7 +20,7 @@ Portfolio-ready after Phase 2. Owner: Jatin (BCA 2026, job applications from Dec
 ## Frontend facts (`client/`, verified 2 Dec 2026) — paths below are relative to `client/`
 
 - React 19 + Vite 7, **JavaScript (.jsx)**, Tailwind v4, shadcn, GSAP/Lenis, Recharts, React Router 7 (`createBrowserRouter`).
-- Auth: `@clerk/clerk-react`; `/app/*` wrapped in `ProtectedRoute` (`SignedIn` / `RedirectToSignIn`). Env: `VITE_CLERK_PUBLISHABLE_KEY`.
+- Auth: `@clerk/clerk-react`; `/app/*` wrapped in `src/Components/ProtectedRoute.jsx` (waits for `isReady`, else `RedirectToSignIn`); token wiring in `src/api/auth.jsx` (ADR-23). Env: `VITE_CLERK_PUBLISHABLE_KEY`.
 - State: TanStack Query for server data (`src/api/hooks`); Redux `uiSlice` for UI state only.
 - **Mock data:** dashboard/trades mocks removed in Phase 2. Still mocked: `src/Components/market/*` (Phase 3) and landing-page copy (Phase 5).
 - Components still render the old trade shape `{ id, asset, type, entry, exit, pnl, status, date }`; `toUiTrade()` produces it from the API trade.

@@ -129,3 +129,6 @@ missing → red banner, never a localhost fallback), `VITE_CLERK_PUBLISHABLE_KEY
 - Auth middleware caches `clerkId → userId` for 10 min (`uid:clerk:{clerkId}`), so only a user's first request upserts.
 - Client: GETs time out at 15 s; status 0 (no response) is the only error TanStack Query retries (backoff 1–10 s, 6×),
   with a "Server is waking up, retrying…" overlay — free Render instances sleep.
+- Client auth: `<AuthBridge>` sets the token source during render (ADR-23); `ProtectedRoute` waits for `isReady`.
+  A 401 while signed in to Clerk → `getToken({ skipCache: true })` → one retry. Identity change (sign-in/out,
+  user switch, enter/exit demo) resets the query cache.
