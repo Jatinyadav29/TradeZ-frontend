@@ -38,6 +38,12 @@ export const WAKING_MESSAGE =
  */
 const authSource = { getToken: async () => null, canRefresh: false };
 
+/** Base URL of the API (null when the production build is misconfigured). Used by the quote socket. */
+export const API_BASE_URL = BASE_URL;
+
+/** Current token from whichever source <AuthBridge> registered (Clerk, demo, or none). */
+export const getAuthToken = () => authSource.getToken();
+
 /** Called by <AuthBridge> with Clerk's getToken or the demo token. */
 export function setTokenGetter(fn, { canRefresh = false } = {}) {
   authSource.getToken = fn;

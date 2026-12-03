@@ -1,201 +1,6 @@
 import React, { useState, useMemo } from "react";
-
-const allEvents = [
-  {
-    id: 1,
-    day: "Today",
-    time: "08:30 AM",
-    currency: "USD",
-    country: "US",
-    impact: "High",
-    event: "Core Retail Sales (MoM)",
-    actual: "0.4%",
-    forecast: "0.2%",
-    previous: "0.5%",
-  },
-  {
-    id: 2,
-    day: "Today",
-    time: "08:30 AM",
-    currency: "USD",
-    country: "US",
-    impact: "High",
-    event: "Initial Jobless Claims",
-    actual: "210K",
-    forecast: "215K",
-    previous: "211K",
-  },
-  {
-    id: 3,
-    day: "Today",
-    time: "10:00 AM",
-    currency: "USD",
-    country: "US",
-    impact: "Medium",
-    event: "Business Inventories (MoM)",
-    actual: "-",
-    forecast: "0.3%",
-    previous: "0.4%",
-  },
-  {
-    id: 4,
-    day: "Today",
-    time: "01:00 PM",
-    currency: "GBP",
-    country: "GB",
-    impact: "Low",
-    event: "BoE Gov Bailey Speaks",
-    actual: "-",
-    forecast: "-",
-    previous: "-",
-  },
-  {
-    id: 5,
-    day: "Today",
-    time: "04:00 PM",
-    currency: "NZD",
-    country: "NZ",
-    impact: "High",
-    event: "RBNZ Interest Rate Decision",
-    actual: "-",
-    forecast: "5.50%",
-    previous: "5.50%",
-  },
-  {
-    id: 6,
-    day: "Today",
-    time: "09:30 PM",
-    currency: "AUD",
-    country: "AU",
-    impact: "Medium",
-    event: "Employment Change",
-    actual: "-",
-    forecast: "15.2K",
-    previous: "116.5K",
-  },
-
-  {
-    id: 7,
-    day: "Tomorrow",
-    time: "02:00 AM",
-    currency: "GBP",
-    country: "GB",
-    impact: "High",
-    event: "CPI (YoY)",
-    actual: "-",
-    forecast: "3.1%",
-    previous: "3.4%",
-  },
-  {
-    id: 8,
-    day: "Tomorrow",
-    time: "04:00 AM",
-    currency: "EUR",
-    country: "EU",
-    impact: "High",
-    event: "ECB Monetary Policy Statement",
-    actual: "-",
-    forecast: "-",
-    previous: "-",
-  },
-  {
-    id: 9,
-    day: "Tomorrow",
-    time: "04:45 AM",
-    currency: "EUR",
-    country: "EU",
-    impact: "Medium",
-    event: "ECB Press Conference",
-    actual: "-",
-    forecast: "-",
-    previous: "-",
-  },
-  {
-    id: 10,
-    day: "Tomorrow",
-    time: "08:30 AM",
-    currency: "USD",
-    country: "US",
-    impact: "High",
-    event: "PPI (MoM)",
-    actual: "-",
-    forecast: "0.3%",
-    previous: "0.6%",
-  },
-  {
-    id: 11,
-    day: "Tomorrow",
-    time: "10:00 AM",
-    currency: "CAD",
-    country: "CA",
-    impact: "Medium",
-    event: "Ivey PMI",
-    actual: "-",
-    forecast: "54.2",
-    previous: "53.9",
-  },
-
-  {
-    id: 12,
-    day: "This Week",
-    time: "01:30 AM",
-    currency: "JPY",
-    country: "JP",
-    impact: "High",
-    event: "BoJ Interest Rate Decision",
-    actual: "-",
-    forecast: "0.10%",
-    previous: "0.10%",
-  },
-  {
-    id: 13,
-    day: "This Week",
-    time: "02:00 AM",
-    currency: "GBP",
-    country: "GB",
-    impact: "Medium",
-    event: "Retail Sales (MoM)",
-    actual: "-",
-    forecast: "-0.3%",
-    previous: "0.0%",
-  },
-  {
-    id: 14,
-    day: "This Week",
-    time: "08:30 AM",
-    currency: "USD",
-    country: "US",
-    impact: "High",
-    event: "Core PCE Price Index (MoM)",
-    actual: "-",
-    forecast: "0.3%",
-    previous: "0.4%",
-  },
-  {
-    id: 15,
-    day: "This Week",
-    time: "08:30 AM",
-    currency: "CAD",
-    country: "CA",
-    impact: "High",
-    event: "GDP (MoM)",
-    actual: "-",
-    forecast: "0.1%",
-    previous: "0.2%",
-  },
-  {
-    id: 16,
-    day: "This Week",
-    time: "10:00 AM",
-    currency: "USD",
-    country: "US",
-    impact: "Medium",
-    event: "Revised UoM Consumer Sentiment",
-    actual: "-",
-    forecast: "76.5",
-    previous: "76.5",
-  },
-];
+import { useEconomicCalendar } from "../../api/hooks/useMarket";
+import { timezoneLabel } from "../../api/adapters";
 
 const EconomicCalendar = () => {
   const [activeTime, setActiveTime] = useState("Today");
@@ -214,7 +19,10 @@ const EconomicCalendar = () => {
     setActiveImpacts(newImpacts);
   };
 
+  const { data, isLoading, isError } = useEconomicCalendar();
+  const unavailable = isError || data?.status === "unavailable";
   const filteredEvents = useMemo(() => {
+    const allEvents = data?.events ?? [];
     return allEvents.filter((ev) => {
       const matchesTime =
         activeTime === "All" ||
@@ -226,7 +34,7 @@ const EconomicCalendar = () => {
 
       return matchesTime && matchesImpact;
     });
-  }, [activeTime, activeImpacts]);
+  }, [data, activeTime, activeImpacts]);
 
   const getImpactColor = (impact) => {
     switch (impact) {
@@ -272,7 +80,7 @@ const EconomicCalendar = () => {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
             </span>
-            GMT+5:30 (IST)
+            {data?.timezone ? timezoneLabel(data.timezone) : "—"}
           </div>
         </div>
 
@@ -318,7 +126,7 @@ const EconomicCalendar = () => {
       </div>
 
       <div className="flex-1 overflow-y-auto hide-scrollbar p-2 sm:p-4 relative">
-        {filteredEvents.length === 0 && (
+        {filteredEvents.length === 0 && !isLoading && (
           <div className="absolute inset-0 flex flex-col items-center justify-center text-gray-500 p-6 text-center">
             <svg
               className="w-12 h-12 mb-3 opacity-30"
@@ -333,9 +141,15 @@ const EconomicCalendar = () => {
                 d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
               />
             </svg>
-            <p className="font-bold text-sm">No events match your filters.</p>
+            <p className="font-bold text-sm">
+              {unavailable
+                ? "The economic calendar is unavailable right now."
+                : "No events match your filters."}
+            </p>
             <p className="text-xs mt-1 opacity-70">
-              Try adjusting the time or impact toggles above.
+              {unavailable
+                ? "It refreshes every few hours — check back soon."
+                : "Try adjusting the time or impact toggles above."}
             </p>
           </div>
         )}
