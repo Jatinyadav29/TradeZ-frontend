@@ -33,6 +33,8 @@ Portfolio-ready after Phase 2. Owner: Jatin (BCA 2026, job applications from Dec
 
 ## Phase scope for current work
 
+- **Phase 4 — AI + paper trading:** `/insights` (stats payload → hash cache → Claude structured output → rule fallback), Dashboard AI Insight card, generation tracing; paper trading on live crypto (`/paper/*`), positions on Market, daily-loss alert. Both UI pieces are new (no mock existed) and follow the existing dashboard card / market table styles.
+
 - **Phase 3 — Live market:** market worker (Binance WS, Twelve Data poller, ForexFactory calendar), `/market/*`, Socket.IO quotes, Market Terminal on live data.
 
 - **Phase 1 — Real journal:** models, trades CRUD, CSV import, seed script, Explore Demo, wire Trade History.
@@ -41,4 +43,4 @@ Portfolio-ready after Phase 2. Owner: Jatin (BCA 2026, job applications from Dec
 
 ## Out of scope until later phases
 
-AI insights + paper trading (P4), landing page cleanup + README/video (P5). Do not start them early.
+Landing page cleanup (incl. the "$100K virtual capital" claim, now true once 4.9 ships) + README/video, k6, Playwright (P5). Do not start them early.

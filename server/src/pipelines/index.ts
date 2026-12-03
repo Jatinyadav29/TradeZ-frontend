@@ -210,3 +210,12 @@ export function drawdownPipeline(s: Scope): PipelineStage[] {
     },
   ];
 }
+
+/** Closed trades in time order, only the fields behaviour stats need (streaks, after-a-loss, R split). */
+export function sequencePipeline(s: Scope): PipelineStage[] {
+  return [
+    matchScope(s),
+    { $sort: { closedAt: 1, _id: 1 } },
+    { $project: { _id: 0, pnl: 1, r: { $ifNull: ["$rMultiple", null] } } },
+  ];
+}
