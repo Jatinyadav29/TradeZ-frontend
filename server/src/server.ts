@@ -3,6 +3,32 @@ import { createApp } from "./app.js";
 import { connectDb, disconnectDb } from "./lib/db.js";
 import { clerkVerifier } from "./lib/clerk.js";
 import { createRedisCache, getCache, setCache } from "./lib/cache.js";
+import { MongoSnapshotRepo } from "./market/snapshots.js";
+import { createRedisMarketStore, MemoryMarketStore, type MarketStore } from "./market/store.js";
+import { startMarketWorker, type MarketWorker } from "./market/worker.js";
+
+/** ADR-27: inline (default) runs the feeds here on a memory store; off reads a separate worker via Redis. */
+async function setupMarket(): Promise<{ store: MarketStore; worker: MarketWorker | null }> {
+  if (env.MARKET_WORKER === "off") {
+    if (!env.REDIS_URL) {
+      console.warn("market: MARKET_WORKER=off without REDIS_URL — no quotes will arrive");
+      return { store: new MemoryMarketStore(), worker: null };
+    }
+    console.log("market: reading the standalone worker through Redis");
+    return { store: createRedisMarketStore(env.REDIS_URL), worker: null };
+  }
+  const store = new MemoryMarketStore();
+  const worker = await startMarketWorker({
+    store,
+    snapshots: new MongoSnapshotRepo(),
+    binanceWsUrl: env.BINANCE_WS_URL,
+    binanceApiUrl: env.BINANCE_API_URL,
+    twelveDataApiKey: env.TWELVE_DATA_API_KEY,
+    pollMinutes: env.MARKET_POLL_MINUTES,
+  });
+  console.log(`market: inline worker, ${worker.describe()}`);
+  return { store, worker };
+}
 
 async function main() {
   // Names only, never values.
@@ -19,6 +45,7 @@ async function main() {
 
   if (env.REDIS_URL) setCache(createRedisCache(env.REDIS_URL));
   console.log(`cache: ${getCache().kind}${env.REDIS_URL ? "" : " (set REDIS_URL to use Redis)"}`);
+  const market = await setupMarket();
   const app = createApp({
     verifyClerkToken: clerkVerifier({
       secretKey: env.CLERK_SECRET_KEY,
@@ -37,6 +64,8 @@ async function main() {
   const shutdown = async (signal: string) => {
     console.log(`${signal} received, shutting down`);
     server.close();
+    market.worker?.stop();
+    await market.store.close();
     await disconnectDb();
     process.exit(0);
   };
