@@ -44,6 +44,14 @@ const schema = z.object({
   MARKET_POLL_MINUTES: z.coerce.number().int().min(5).max(240).default(15),
   BINANCE_WS_URL: z.string().url().default("wss://data-stream.binance.vision"),
   BINANCE_API_URL: z.string().url().default("https://data-api.binance.vision"),
+  /** Claude key for AI insights. Missing → rule-based insights only (ADR-30). */
+  ANTHROPIC_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => v || undefined),
+  /** LLM insight generations per user per 24 h (ADR-31). */
+  INSIGHTS_DAILY_LIMIT: z.coerce.number().int().min(0).max(100).default(5),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -73,6 +81,8 @@ export const ENV_KEYS = [
   "MARKET_POLL_MINUTES",
   "BINANCE_WS_URL",
   "BINANCE_API_URL",
+  "ANTHROPIC_API_KEY",
+  "INSIGHTS_DAILY_LIMIT",
 ] as const;
 
 /** "KEY=set" / "KEY=missing" for each variable. Never includes a value. */

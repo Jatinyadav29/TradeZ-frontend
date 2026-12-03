@@ -158,7 +158,13 @@ pipelines (summary, by-asset, by-session, behaviour) ─► stats payload ─►
 - The model gets only the stats payload (no raw trades, no user identity) and never does maths. Output: 3–5
   `{ title, body, severity, metric }`; `metric` is a dotted path that must exist in the payload (checked in code),
   bodies may not contain buy/sell/entry advice. Fewer than 10 trades → a single "not enough data" item, no call.
-- Each generation stores model, prompt version, token usage, cost and latency (README numbers come from these).
+- Each generation stores model, prompt version, token usage, cost (list price) and latency (README numbers come from
+  these); a log line `insights: ai model=… in=… out=… cost=$… …ms` is printed per generation.
+- Reuse: an AI result is reused for its hash until the stats change; a rules result stored after an LLM failure is
+  reused for 1 h, then the model is tried again. `no_key` / `daily_limit` / `few_trades` results are not stored.
+- Parallel requests for the same hash share one in-process generation (the dashboard fires several requests).
+- Request: `beta.messages.create`, `output_config: { effort: "low", format: json_schema }`, server-side refusal
+  `fallbacks: "default"`; the text is parsed by our own Zod schema so usage and `stop_reason` survive a refusal.
 - Behaviour stats: longest win/loss streak, current streak, avg R of winners vs losers, win rate on the trade right
   after a loss vs overall, best/worst weekday and session with ≥ 10 trades.
 

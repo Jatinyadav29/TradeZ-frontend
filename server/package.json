@@ -26,6 +26,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "@clerk/express": "^2.1.100",
     "cors": "^2.8.6",
     "csv-parse": "^7.0.3",

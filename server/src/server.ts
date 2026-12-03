@@ -9,6 +9,7 @@ import { startMarketWorker, type MarketWorker } from "./market/worker.js";
 import { authenticateToken } from "./middleware/auth.js";
 import { originMatcher } from "./lib/cors.js";
 import { attachQuoteGateway } from "./realtime/quotes.gateway.js";
+import { createClaudeGenerator } from "./insights/llm.js";
 
 /** ADR-27: inline (default) runs the feeds here on a memory store; off reads a separate worker via Redis. */
 async function setupMarket(): Promise<{ store: MarketStore; worker: MarketWorker | null }> {
@@ -49,6 +50,12 @@ async function main() {
   if (env.REDIS_URL) setCache(createRedisCache(env.REDIS_URL));
   console.log(`cache: ${getCache().kind}${env.REDIS_URL ? "" : " (set REDIS_URL to use Redis)"}`);
   const market = await setupMarket();
+  const generator = env.ANTHROPIC_API_KEY ? createClaudeGenerator(env.ANTHROPIC_API_KEY) : null;
+  console.log(
+    generator
+      ? `insights: ${generator.model}, ${env.INSIGHTS_DAILY_LIMIT} generations/user/day`
+      : "insights: rule-based only (set ANTHROPIC_API_KEY for AI insights)",
+  );
   const verifyClerkToken = clerkVerifier({
     secretKey: env.CLERK_SECRET_KEY,
     authorizedParties: env.CORS_ORIGIN,
@@ -61,6 +68,7 @@ async function main() {
     corsOriginRegex: env.CORS_ORIGIN_REGEX,
     isProd: env.NODE_ENV === "production",
     market: { store: market.store, pollMinutes: env.MARKET_POLL_MINUTES },
+    insights: { generator, dailyLimit: env.INSIGHTS_DAILY_LIMIT },
   });
   const server = app.listen(env.PORT, () => {
     console.log(`tradez-api listening on :${env.PORT}`);

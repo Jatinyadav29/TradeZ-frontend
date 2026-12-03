@@ -1,13 +1,13 @@
 # Progress
 
 **Active phase:** Phase 4 — AI + paper trading (branch `phase-4-ai`)
-**Status:** Phases 0–3 merged (PR #10); Phase 4 in progress (4.1–4.3 done) · **Last updated:** 2026-12-03
+**Status:** Phases 0–3 merged (PR #10); Phase 4 in progress (4.1–4.4 done) · **Last updated:** 2026-12-03
 
 ## Next action
 
-Agent: Phase 4, task 4.4 (LLM insights + `Insight` model + `GET /insights`). Needs `@anthropic-ai/sdk` (new dependency) — tests use a fake client, so no key is needed to build it.
+Agent: Phase 4, task 4.5 (Dashboard AI Insight card on `GET /insights`).
 Jatin (when convenient): add `TWELVE_DATA_API_KEY` in Render and open `/app/market` on prod (DEPLOY_CHECKLIST →
-Phase 3 line); for 4.4 an `ANTHROPIC_API_KEY` (console.anthropic.com) — without it insights stay rule-based.
+Phase 3 line); `ANTHROPIC_API_KEY` (console.anthropic.com) in Render + server/.env for real AI insights — without it the card is rule-based; the code path has only been tested against fakes so far.
 Still open from before: dedupe migration on prod + `/app/dashboard` Network check (Blockers).
 
 ## Blockers / needs Jatin
@@ -22,6 +22,7 @@ Prod (2026-12-03, Jatin): server, Clerk keys, CORS and `VITE_API_URL` verified w
 - [ ] Run the dedupe migration against prod (dry run, then real)
 - [ ] Confirm `npm run seed` ran (Explore Demo is 503 `DEMO_NOT_SEEDED` otherwise) and `RENDER_DEPLOY_HOOK` secret is set
 - [ ] Phase 3: `TWELVE_DATA_API_KEY` in Render (forex + ETFs; without it Market shows crypto only)
+- [ ] Phase 4: `ANTHROPIC_API_KEY` in Render (insights are rule-based without it); first live call not yet made
 - [ ] Phase 3: look at `/app/market` in a browser — the agent verified the API + socket end to end and the components in tests, but did not open the real page
 - [ ] Optional: Upstash `REDIS_URL`; rename GitHub repo `TradeZ-frontend` → `TradeZ`
 - [ ] Local: client tests need Node ≥22.22 (jsdom 31); this Mac's `/usr/local/bin/node` is 22.14 — `brew`'s Node (`/opt/homebrew/bin`) works
@@ -116,9 +117,9 @@ Design: ARCHITECTURE → AI insights, Paper trading; ADR-30..33. Plan doc: "Trad
 - [x] 4.1 Task list + design (this list, ARCHITECTURE sections, ADR-30..33)
 - [x] 4.2 Stats payload: `buildInsightStats` from the existing pipelines + a behaviour pipeline (streaks, avg R winners vs losers, trades after a loss, weekday); canonical JSON → `statsHash`; tests on a fixed seed (behaviour matches a plain-JS reference; the seed's planted "worse after two losses" pattern shows up)
 - [x] 4.3 Rule-based insights (pure, ≥ 10-trade thresholds) + insight validator (Zod shape, `metric` must exist in the payload, no buy/sell advice); on the demo seed the rules find the planted tilt (41.8% → 37.9% after two losses) and Overlap > Asia
-- [ ] 4.4 LLM insights: `@anthropic-ai/sdk`, structured output, versioned system prompt, retry once → rules; client injected (fake in tests); `Insight` model; `GET /insights` (hash cache, daily generation cap, rate limiter); demo allowed (seed hash is stable → one call)
+- [x] 4.4 LLM insights: `@anthropic-ai/sdk`, structured output, versioned system prompt, retry once → rules; client injected (fake in tests); `Insight` model; `GET /insights` (hash cache, daily generation cap, rate limiter); demo allowed (seed hash is stable → one call). Verified with a fake generator + a fake-`fetch` request check; not yet called live (no key here)
 - [ ] 4.5 Client: AI Insight card on Dashboard (hook + adapter, "from your last N trades", AI vs rules label, empty/error states); tests
-- [ ] 4.6 Tracing: model, prompt version, tokens, cost and latency stored per generation; optional LangSmith when `LANGSMITH_API_KEY` is set
+- [ ] 4.6 Tracing: ~~model, prompt version, tokens, cost and latency stored per generation~~ (done in 4.4); optional LangSmith when `LANGSMITH_API_KEY` is set
 - [ ] 4.7 Paper trading API: paper account (auto-created, $100K), `PaperPosition` model, `POST /paper/orders` (market, crypto, live quote only), `GET /paper/positions`, `POST /paper/positions/:id/close` → Trade `source: paper`; ownership + demo read-only tests
 - [ ] 4.8 Daily-loss alert: close returns the paper account's risk after the trade; breach → `alert` in the response
 - [ ] 4.9 Client: order ticket + open positions with live unrealised P&L (quote socket) on Market; breach toast; tests
@@ -140,7 +141,7 @@ Measured by `npm run bench` on the GitHub Actions runner, in-memory MongoDB, 50,
 | Summary pipeline, no index → index           | 17.7 → 6.4 ms                              | 38.7 → 42.5 ms |
 | Dashboard API (4 analytics calls), no cache  | 22.2 ms                                    | 148.6 ms       |
 | Dashboard API, cache warm (in-memory)        | 10.4 ms                                    | 18.0 ms        |
-| Backend tests                                | 178 unit + 45 integration                  |                |
+| Backend tests                                | 184 unit + 56 integration                  |                |
 | Client tests                                 | 48 (+ market page, adapters)               |                |
 | Quote latency, Binance event → socket client | p50 192 ms · p95 437 ms (88 quotes / 30 s) |                |
 

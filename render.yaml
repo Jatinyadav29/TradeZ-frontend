@@ -37,6 +37,11 @@ services:
         sync: false
       - key: MARKET_WORKER
         value: inline
+      # AI insights (Phase 4, ADR-30). Without a key the card shows rule-based insights.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: INSIGHTS_DAILY_LIMIT
+        value: "5"
 # Separate worker (paid Render plan, ADR-27): set MARKET_WORKER=off on tradez-api, give both REDIS_URL, and add
 #  - type: worker
 #    name: tradez-market-worker
