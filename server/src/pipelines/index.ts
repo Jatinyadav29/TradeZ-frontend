@@ -18,6 +18,26 @@ export const matchScope = (s: Scope, extra: Record<string, unknown> = {}): Pipel
   $match: { userId: s.userId, accountId: s.accountId, ...extra },
 });
 
+/** Output row of summaryPipeline. */
+export interface SummaryRow {
+  netPnl: number;
+  trades: number;
+  wins: number;
+  losses: number;
+  breakeven: number;
+  grossProfit: number;
+  grossLoss: number;
+  bestTrade: number | null;
+  worstTrade: number | null;
+  tradingDays: number;
+  winRate: number;
+  profitFactor: number | null;
+  avgWin: number;
+  avgLoss: number;
+  expectancy: number;
+  avgR: number | null;
+}
+
 /** KPI cards. One document (or none when there are no trades). */
 export function summaryPipeline(s: Scope, tz: string): PipelineStage[] {
   return [
@@ -107,6 +127,15 @@ export function calendarPipeline(s: Scope, tz: string, month: string): PipelineS
   ];
 }
 
+/** Output row of byAssetPipeline. */
+export interface AssetRow {
+  symbol: string;
+  assetClass: string;
+  netPnl: number;
+  trades: number;
+  winRate: number;
+}
+
 /** Asset performance table, best first. */
 export function byAssetPipeline(s: Scope): PipelineStage[] {
   return [
@@ -132,6 +161,20 @@ export function byAssetPipeline(s: Scope): PipelineStage[] {
     },
     { $sort: { netPnl: -1, symbol: 1 } },
   ];
+}
+
+/** Output row of a session or weekday group (bySessionPipeline). */
+export interface GroupRow {
+  trades: number;
+  netPnl: number;
+  winRate: number;
+  expectancy: number;
+  avgR: number | null;
+}
+export interface BySessionRow {
+  sessions: (GroupRow & { session: string })[];
+  /** ISO weekday: 1 = Mon … 7 = Sun. */
+  weekdays: (GroupRow & { weekday: number })[];
 }
 
 const groupStats = (key: unknown) => ({

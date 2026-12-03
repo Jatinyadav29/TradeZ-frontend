@@ -13,7 +13,10 @@ import {
   sequencePipeline,
   summaryPipeline,
   todayPipeline,
+  type AssetRow,
+  type BySessionRow,
   type Scope,
+  type SummaryRow,
 } from "../pipelines/index.js";
 import { resolveAccount } from "./account.service.js";
 import { onTradesChanged } from "./events.js";
@@ -91,35 +94,35 @@ async function context(userId: Types.ObjectId, accountId?: string): Promise<Ctx>
 
 const run = <T>(pipeline: PipelineStage[]) => TradeModel.aggregate<T>(pipeline);
 
+const EMPTY_SUMMARY: SummaryRow = {
+  netPnl: 0,
+  trades: 0,
+  wins: 0,
+  losses: 0,
+  breakeven: 0,
+  grossProfit: 0,
+  grossLoss: 0,
+  bestTrade: null,
+  worstTrade: null,
+  tradingDays: 0,
+  winRate: 0,
+  profitFactor: null,
+  avgWin: 0,
+  avgLoss: 0,
+  expectancy: 0,
+  avgR: null,
+};
+
 export async function summary(userId: Types.ObjectId, accountId?: string) {
   const c = await context(userId, accountId);
   const { value, hit } = await cached(c.key("summary"), DEFAULT_TTL, async () => {
-    const [s] = await run<Record<string, number | null>>(summaryPipeline(c.scope, c.tz));
-    const base = s ?? {
-      netPnl: 0,
-      trades: 0,
-      wins: 0,
-      losses: 0,
-      breakeven: 0,
-      grossProfit: 0,
-      grossLoss: 0,
-      bestTrade: null,
-      worstTrade: null,
-      tradingDays: 0,
-      winRate: 0,
-      profitFactor: null,
-      avgWin: 0,
-      avgLoss: 0,
-      expectancy: 0,
-      avgR: null,
-    };
-    const netPnl = Number(base.netPnl ?? 0);
+    const [s = EMPTY_SUMMARY] = await run<SummaryRow>(summaryPipeline(c.scope, c.tz));
     return {
       accountId: String(c.scope.accountId),
       startingBalance: c.startingBalance,
-      balance: c.startingBalance + netPnl,
-      roi: c.startingBalance > 0 ? (netPnl / c.startingBalance) * 100 : null,
-      ...base,
+      balance: c.startingBalance + s.netPnl,
+      roi: c.startingBalance > 0 ? (s.netPnl / c.startingBalance) * 100 : null,
+      ...s,
     };
   });
   return { ...value, cached: hit };
@@ -170,7 +173,7 @@ export async function calendar(userId: Types.ObjectId, month: string, accountId?
 export async function byAsset(userId: Types.ObjectId, accountId?: string) {
   const c = await context(userId, accountId);
   const { value, hit } = await cached(c.key("asset"), DEFAULT_TTL, async () => ({
-    items: await run(byAssetPipeline(c.scope)),
+    items: await run<AssetRow>(byAssetPipeline(c.scope)),
   }));
   return { ...value, cached: hit };
 }
@@ -178,9 +181,7 @@ export async function byAsset(userId: Types.ObjectId, accountId?: string) {
 export async function bySession(userId: Types.ObjectId, accountId?: string) {
   const c = await context(userId, accountId);
   const { value, hit } = await cached(c.key("session"), DEFAULT_TTL, async () => {
-    const [facet] = await run<{ sessions: unknown[]; weekdays: unknown[] }>(
-      bySessionPipeline(c.scope, c.tz),
-    );
+    const [facet] = await run<BySessionRow>(bySessionPipeline(c.scope, c.tz));
     return facet ?? { sessions: [], weekdays: [] };
   });
   return { ...value, cached: hit };

@@ -1,11 +1,7 @@
 import type { InsightItem } from "./insight.js";
+import type { GroupRow } from "../pipelines/index.js";
 import { MAX_INSIGHTS } from "./insight.js";
-import {
-  MIN_GROUP_TRADES,
-  MIN_TRADES_FOR_INSIGHTS,
-  type GroupStats,
-  type InsightStats,
-} from "./stats.js";
+import { MIN_GROUP_TRADES, MIN_TRADES_FOR_INSIGHTS, type InsightStats } from "./stats.js";
 
 /**
  * Rule-based insights: the fallback when there's no LLM key, the daily cap is reached, or the model's output fails
@@ -30,7 +26,7 @@ const DAY_NAMES: Record<string, string> = {
   Sun: "Sunday",
 };
 
-type Group = Pick<GroupStats, "trades" | "winRate" | "expectancy">;
+type Group = Pick<GroupRow, "trades" | "winRate" | "expectancy">;
 
 function eligible<T extends Group>(groups: Record<string, T>) {
   return Object.entries(groups).filter(([, g]) => g.trades >= MIN_GROUP_TRADES);

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { AssetRow, BySessionRow, GroupRow, SummaryRow } from "../pipelines/index.js";
 
 /**
  * Stats payload for AI insights (pure, no DB). The LLM only ever sees this object: it never gets raw trades
@@ -13,14 +14,6 @@ export const MIN_TRADES_FOR_INSIGHTS = 10;
 export interface SeqTrade {
   pnl: number;
   r: number | null;
-}
-
-export interface GroupStats {
-  trades: number;
-  netPnl: number;
-  winRate: number;
-  expectancy: number;
-  avgR: number | null;
 }
 
 export interface BehaviourStats {
@@ -88,23 +81,13 @@ export function behaviourStats(seq: readonly SeqTrade[]): BehaviourStats {
 const WEEKDAYS = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
 export interface StatsInput {
-  summary: {
-    trades: number;
-    netPnl: number;
-    winRate: number;
-    profitFactor: number | null;
-    expectancy: number;
-    avgWin: number;
-    avgLoss: number;
-    avgR: number | null;
-    bestTrade: number | null;
-    worstTrade: number | null;
-    tradingDays: number;
+  /** The summary fields the payload uses (analytics.summary passes straight in). */
+  summary: Omit<SummaryRow, "wins" | "losses" | "breakeven" | "grossProfit" | "grossLoss"> & {
     roi: number | null;
   };
-  assets: readonly { symbol: string; trades: number; netPnl: number; winRate: number }[];
-  sessions: readonly (GroupStats & { session: string })[];
-  weekdays: readonly (GroupStats & { weekday: number })[];
+  assets: readonly Pick<AssetRow, "symbol" | "trades" | "netPnl" | "winRate">[];
+  sessions: BySessionRow["sessions"];
+  weekdays: BySessionRow["weekdays"];
   behaviour: BehaviourStats;
 }
 
@@ -127,7 +110,7 @@ function roundDeep<T>(v: T): T {
   return v;
 }
 
-const group = (g: GroupStats) => ({
+const group = (g: GroupRow) => ({
   trades: g.trades,
   netPnl: g.netPnl,
   winRate: g.winRate,
