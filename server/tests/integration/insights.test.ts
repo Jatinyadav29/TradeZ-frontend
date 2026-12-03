@@ -6,7 +6,7 @@ import { generateDemoTrades } from "../../src/lib/seed-data.js";
 import { computePnl, computeRMultiple } from "../../src/lib/derive.js";
 import { MemoryCache, setCache } from "../../src/lib/cache.js";
 import { collectInsightStats } from "../../src/services/insights.service.js";
-import { behaviourStats } from "../../src/insights/stats.js";
+import { behaviourStats } from "../../src/lib/behaviour.js";
 import { UserModel } from "../../src/models/User.js";
 
 const app = testApp();

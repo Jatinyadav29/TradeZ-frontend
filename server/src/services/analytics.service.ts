@@ -20,7 +20,7 @@ import {
 } from "../pipelines/index.js";
 import { resolveAccount } from "./account.service.js";
 import { onTradesChanged } from "./events.js";
-import { behaviourStats, type SeqTrade } from "../insights/stats.js";
+import { behaviourStats, type SeqTrade } from "../lib/behaviour.js";
 
 export const DEFAULT_TTL = 600;
 export const RISK_TTL = 60;
@@ -228,11 +228,11 @@ export async function risk(userId: Types.ObjectId, accountId?: string, now = new
   return { ...value, cached: hit };
 }
 
-/** Streaks, after-a-loss win rate, R of winners vs losers (feeds AI insights). */
+/** Streaks, after-a-loss win rate, R of winners vs losers. Internal (feeds AI insights): no HTTP route, no cached flag. */
 export async function behaviour(userId: Types.ObjectId, accountId?: string) {
   const c = await context(userId, accountId);
-  const { value, hit } = await cached(c.key("behaviour"), DEFAULT_TTL, async () =>
+  const { value } = await cached(c.key("behaviour"), DEFAULT_TTL, async () =>
     behaviourStats(await run<SeqTrade>(sequencePipeline(c.scope))),
   );
-  return { ...value, cached: hit };
+  return value;
 }

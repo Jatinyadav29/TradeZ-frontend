@@ -6,7 +6,8 @@ import {
   createClaudeGenerator,
   parseOutput,
 } from "../../src/insights/llm.js";
-import { behaviourStats, buildInsightStats } from "../../src/insights/stats.js";
+import { buildInsightStats } from "../../src/insights/stats.js";
+import { behaviourStats } from "../../src/lib/behaviour.js";
 
 const stats = buildInsightStats({
   summary: {

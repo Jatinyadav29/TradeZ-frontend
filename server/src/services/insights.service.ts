@@ -29,13 +29,12 @@ export async function collectInsightStats(
     analytics.bySession(userId, accountId),
     analytics.behaviour(userId, accountId),
   ]);
-  const { cached: _c, ...behaviourStats } = behaviour;
   const stats = buildInsightStats({
     summary,
     assets: assets.items,
     sessions: sessions.sessions,
     weekdays: sessions.weekdays,
-    behaviour: behaviourStats,
+    behaviour,
   });
   return {
     accountId: summary.accountId,
