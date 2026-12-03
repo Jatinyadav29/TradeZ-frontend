@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { insightListSchema } from "./insight.js";
 import { canonicalJson, type InsightStats } from "./stats.js";
 
 /**
@@ -27,32 +28,24 @@ Rules:
 - severity: "good" for a strength, "warning" for a leak or risk, "info" for neutral context.
 - title: at most 8 words. body: one or two sentences, at most 280 characters, plain words, second person.`;
 
-export const llmOutputSchema = z.object({
-  insights: z.array(
-    z.object({
-      title: z.string(),
-      body: z.string(),
-      severity: z.enum(["info", "warning", "good"]),
-      metric: z.string(),
-    }),
-  ),
-});
-
 /** JSON schema the API constrains the output to (strict: additionalProperties false, all required). */
-const outputFormat = betaZodOutputFormat(llmOutputSchema);
+const outputFormat = betaZodOutputFormat(z.object({ insights: insightListSchema }));
 
-/** Model text → `insights` array, or null if it isn't the expected JSON (e.g. empty text on a refusal). */
-export function parseOutput(text: string): unknown[] | null {
+/**
+ * Model text → its `insights` value, unchecked (validateInsights owns the shape), or null when the text isn't a
+ * JSON object with that key (e.g. empty text on a refusal).
+ */
+export function parseOutput(text: string): unknown {
   try {
-    const parsed = llmOutputSchema.safeParse(JSON.parse(text));
-    return parsed.success ? parsed.data.insights : null;
+    const value: unknown = JSON.parse(text);
+    return value && typeof value === "object" && "insights" in value ? value.insights : null;
   } catch {
     return null;
   }
 }
 
 export interface GenerationResult {
-  /** Parsed model output (still to be validated against the payload), or null if it didn't parse / refused. */
+  /** The model's `insights` value, still to be validated; null if it didn't parse or the model refused. */
   items: unknown;
   model: string;
   usage: { inputTokens: number; outputTokens: number; costUsd: number };

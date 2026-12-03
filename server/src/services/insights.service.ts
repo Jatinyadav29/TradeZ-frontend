@@ -103,7 +103,7 @@ function present(
 }
 
 function toOutcome(doc: Insight): Outcome {
-  const items = doc.items as InsightItem[];
+  const { items } = doc;
   return doc.source === "ai"
     ? { source: "ai", items, model: doc.model, promptVersion: doc.promptVersion }
     : { source: "rules", items, reason: doc.reason ?? "llm_error" };
@@ -206,19 +206,9 @@ async function converse(c: CollectedStats, generator: InsightGenerator): Promise
       conv.usage.inputTokens += out.usage.inputTokens;
       conv.usage.outputTokens += out.usage.outputTokens;
       conv.usage.costUsd += out.usage.costUsd;
-      const checked =
-        out.items === null
-          ? {
-              items: [],
-              problems: [
-                {
-                  index: null,
-                  kind: "shape" as const,
-                  message: `no parseable output (stop_reason ${out.stopReason})`,
-                },
-              ],
-            }
-          : validateInsights(out.items, c.stats);
+      const checked = validateInsights(out.items, c.stats);
+      if (out.items === null)
+        console.warn(`insights: no parseable output (stop_reason ${out.stopReason})`);
       if (checked.problems.length === 0) {
         conv.result = { ok: true, items: checked.items };
         break;

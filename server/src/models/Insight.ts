@@ -1,4 +1,5 @@
 import { Schema, model, type InferSchemaType } from "mongoose";
+import { SEVERITIES } from "../insights/insight.js";
 
 export const INSIGHT_SOURCES = ["ai", "rules"] as const;
 /** Why a stored generation fell back to rules. (no_key / daily_limit / few_trades are never stored.) */
@@ -17,7 +18,7 @@ const insightSchema = new Schema(
         _id: false,
         title: { type: String, required: true },
         body: { type: String, required: true },
-        severity: { type: String, enum: ["info", "warning", "good"], required: true },
+        severity: { type: String, enum: SEVERITIES, required: true },
         metric: { type: String, required: true },
       },
     ],

@@ -1,11 +1,16 @@
 import { z } from "zod";
 import { metricAt, type InsightStats } from "./stats.js";
 
-/** One observation on the AI Insight card. `metric` is a dotted path into the stats payload. */
+export const SEVERITIES = ["info", "warning", "good"] as const;
+
+/**
+ * One observation on the AI Insight card. `metric` is a dotted path into the stats payload. Also the
+ * structured-output schema sent to the model (the SDK moves unsupported limits into the description).
+ */
 export const insightItemSchema = z.object({
   title: z.string().trim().min(3).max(80),
   body: z.string().trim().min(10).max(320),
-  severity: z.enum(["info", "warning", "good"]),
+  severity: z.enum(SEVERITIES),
   metric: z.string().trim().min(1).max(80),
 });
 export type InsightItem = z.infer<typeof insightItemSchema>;
@@ -34,7 +39,7 @@ export function validateInsights(
       problems: parsed.error.issues.map((i) => ({
         index: typeof i.path[0] === "number" ? i.path[0] : null,
         kind: "shape" as const,
-        message: `${i.path.join(".")}: ${i.message}`,
+        message: `${i.path.join(".") || "output"}: ${i.message}`,
       })),
     };
   }
