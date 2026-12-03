@@ -31,11 +31,17 @@ export const REQUEST_TIMEOUT_MS = 15_000;
 export const WAKING_MESSAGE =
   "Can't reach the TradeZ server. It may be waking up (up to a minute on the free plan) — try again.";
 
-let getToken = async () => null;
+/**
+ * Where the token comes from. <AuthBridge> assigns this synchronously while it renders (not in an
+ * effect), so it is in place before any child — and any query — runs. Read lazily per request.
+ * canRefresh: a 401 may just mean a stale cached Clerk token, so fetch a fresh one and retry once.
+ */
+const authSource = { getToken: async () => null, canRefresh: false };
 
 /** Called by <AuthBridge> with Clerk's getToken or the demo token. */
-export function setTokenGetter(fn) {
-  getToken = fn;
+export function setTokenGetter(fn, { canRefresh = false } = {}) {
+  authSource.getToken = fn;
+  authSource.canRefresh = canRefresh;
 }
 
 export class ApiError extends Error {
@@ -60,27 +66,32 @@ export async function api(
     }
   }
   const headers = {};
-  if (auth) {
-    const token = await getToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
-  }
   if (body !== undefined) headers["Content-Type"] = "application/json";
+  const payload = form ?? (body !== undefined ? JSON.stringify(body) : undefined);
 
-  // Only reads time out: aborting a write could leave it applied without the client knowing.
-  const timeout = method === "GET" ? AbortSignal.timeout(REQUEST_TIMEOUT_MS) : undefined;
+  const send = async (token) => {
+    // Only reads time out: aborting a write could leave it applied without the client knowing.
+    const signal = method === "GET" ? AbortSignal.timeout(REQUEST_TIMEOUT_MS) : undefined;
+    try {
+      return await fetch(url, {
+        method,
+        headers: token ? { ...headers, Authorization: `Bearer ${token}` } : headers,
+        body: payload,
+        signal,
+      });
+    } catch (err) {
+      const timedOut = err?.name === "TimeoutError" || err?.name === "AbortError";
+      // status 0 = no HTTP response (offline, DNS, CORS block, or a sleeping server).
+      throw new ApiError(0, timedOut ? "TIMEOUT" : "NETWORK", WAKING_MESSAGE);
+    }
+  };
 
-  let res;
-  try {
-    res = await fetch(url, {
-      method,
-      headers,
-      body: form ?? (body !== undefined ? JSON.stringify(body) : undefined),
-      signal: timeout,
-    });
-  } catch (err) {
-    const timedOut = err?.name === "TimeoutError" || err?.name === "AbortError";
-    // status 0 = no HTTP response (offline, DNS, CORS block, or a sleeping server).
-    throw new ApiError(0, timedOut ? "TIMEOUT" : "NETWORK", WAKING_MESSAGE);
+  let res = await send(auth ? await authSource.getToken() : null);
+
+  // A 401 means the server did nothing, so retrying (even a write) is safe. Once only.
+  if (res.status === 401 && auth && authSource.canRefresh) {
+    const fresh = await authSource.getToken({ skipCache: true }).catch(() => null);
+    if (fresh) res = await send(fresh);
   }
 
   if (res.status === 204) return null;

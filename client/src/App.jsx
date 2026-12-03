@@ -5,12 +5,12 @@ import {
   Navigate,
   Outlet,
 } from "react-router-dom";
-import { ClerkProvider, RedirectToSignIn, SignIn, SignUp } from "@clerk/clerk-react";
+import { ClerkProvider, SignIn, SignUp } from "@clerk/clerk-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthBridge } from "./api/auth";
 import { retryDelay, shouldRetry } from "./api/retry";
 import ApiStatusBanner from "./Components/ApiStatusBanner";
-import { useAppAuth } from "./api/auth-context";
+import ProtectedRoute from "./Components/ProtectedRoute";
 import { dark } from "@clerk/themes";
 import { Provider } from "react-redux";
 import { store } from "./store/store";
@@ -34,13 +34,6 @@ const queryClient = new QueryClient({
     },
   },
 });
-
-/** Signed-in users and demo visitors can enter /app. */
-const ProtectedRoute = ({ children }) => {
-  const { isLoaded, canAccessApp } = useAppAuth();
-  if (!isLoaded) return <div className="min-h-screen bg-[#050505]" />;
-  return canAccessApp ? children : <RedirectToSignIn />;
-};
 
 const router = createBrowserRouter([
   {
