@@ -13,7 +13,11 @@ async function main() {
     console.log("analytics cache: in-memory (set REDIS_URL to use Redis)");
   }
   const app = createApp({
-    verifyClerkToken: clerkVerifier(env.CLERK_SECRET_KEY),
+    verifyClerkToken: clerkVerifier({
+      secretKey: env.CLERK_SECRET_KEY,
+      authorizedParties: env.CORS_ORIGIN,
+      authorizedPartyRegex: env.CORS_ORIGIN_REGEX,
+    }),
     demoSecret: env.DEMO_JWT_SECRET,
     corsOrigins: env.CORS_ORIGIN,
     corsOriginRegex: env.CORS_ORIGIN_REGEX,
