@@ -194,7 +194,15 @@ describe("GET /insights", () => {
     expect(calls[1]!.feedback).toContain("trading advice");
 
     clock = new Date(clock.getTime() + RETRY_AFTER_FAILURE_MS - 1000);
-    expect((await get(a, A).expect(200)).headers["x-cache"]).toBe("HIT");
+    const hit = await get(a, A).expect(200);
+    expect(hit.headers["x-cache"]).toBe("HIT");
+    // Same body as the fresh fallback: the stored attempted model is not exposed on a rules result.
+    expect(hit.body).toMatchObject({
+      source: "rules",
+      reason: "invalid_output",
+      model: null,
+      promptVersion: null,
+    });
     expect(calls).toHaveLength(2);
 
     clock = new Date(clock.getTime() + 2000);
@@ -210,6 +218,15 @@ describe("GET /insights", () => {
     const res = await get(a, A).expect(200);
     expect(res.body).toMatchObject({ source: "rules", reason: "llm_error", model: null });
     expect(res.body.items.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("a stored failure is not reused once the key is removed: reason is no_key", async () => {
+    const { gen } = scripted(new Error("overloaded"));
+    await addTrades(app(gen), A, 12);
+    expect((await get(app(gen), A).expect(200)).body.reason).toBe("llm_error");
+    const res = await get(app(null), A).expect(200);
+    expect(res.headers["x-cache"]).toBe("MISS");
+    expect(res.body).toMatchObject({ source: "rules", reason: "no_key", model: null });
   });
 
   it("daily cap: generations beyond the limit fall back to rules", async () => {

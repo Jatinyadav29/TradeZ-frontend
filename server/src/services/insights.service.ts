@@ -7,10 +7,10 @@ import {
   type GroupStats,
   type InsightStats,
 } from "../insights/stats.js";
-import { notEnoughData, ruleInsights } from "../insights/rules.js";
+import { ruleInsights } from "../insights/rules.js";
 import { validateInsights, type InsightItem, type InsightProblem } from "../insights/insight.js";
 import { PROMPT_VERSION, type InsightGenerator } from "../insights/llm.js";
-import { InsightModel } from "../models/Insight.js";
+import { InsightModel, type Insight, type StoredFallbackReason } from "../models/Insight.js";
 
 export interface CollectedStats {
   accountId: string;
@@ -70,13 +70,17 @@ export interface InsightsDeps {
   now?: () => Date;
 }
 
-export type InsightReason =
-  "few_trades" | "no_key" | "daily_limit" | "llm_error" | "invalid_output";
+export type InsightReason = "few_trades" | "no_key" | "daily_limit" | StoredFallbackReason;
+
+/** What the card shows: model-written items, or rule-based ones and why. */
+type Outcome =
+  | { source: "ai"; items: InsightItem[]; model: string; promptVersion: string }
+  | { source: "rules"; items: InsightItem[]; reason: InsightReason };
 
 export interface InsightsResult {
   accountId: string;
   items: InsightItem[];
-  source: "ai" | "rules";
+  source: Outcome["source"];
   reason: InsightReason | null;
   tradeCount: number;
   generatedAt: string;
@@ -90,7 +94,99 @@ export interface InsightsResult {
 export const RETRY_AFTER_FAILURE_MS = 60 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 
+const rules = (c: CollectedStats, reason: InsightReason): Outcome => ({
+  source: "rules",
+  items: ruleInsights(c.stats),
+  reason,
+});
+
+/** The one place an outcome becomes the response body. */
+function present(
+  c: CollectedStats,
+  o: Outcome,
+  generatedAt: Date,
+  cached: boolean,
+): InsightsResult {
+  return {
+    accountId: c.accountId,
+    tradeCount: c.tradeCount,
+    items: o.items,
+    source: o.source,
+    reason: o.source === "rules" ? o.reason : null,
+    model: o.source === "ai" ? o.model : null,
+    promptVersion: o.source === "ai" ? o.promptVersion : null,
+    generatedAt: generatedAt.toISOString(),
+    cached,
+  };
+}
+
+function toOutcome(doc: Insight): Outcome {
+  const items = doc.items as InsightItem[];
+  return doc.source === "ai"
+    ? { source: "ai", items, model: doc.model, promptVersion: doc.promptVersion }
+    : { source: "rules", items, reason: doc.reason ?? "llm_error" };
+}
+
+/** Parallel dashboard requests for the same stats share one resolution (and so one generation). */
 const inflight = new Map<string, Promise<InsightsResult>>();
+function singleFlight(key: string, job: () => Promise<InsightsResult>) {
+  const running = inflight.get(key);
+  if (running) return running;
+  const p = job().finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
+export async function getInsights(
+  userId: Types.ObjectId,
+  accountId: string | undefined,
+  deps: InsightsDeps,
+): Promise<InsightsResult> {
+  const now = (deps.now ?? (() => new Date()))();
+  const c = await collectInsightStats(userId, accountId);
+  if (c.tradeCount < MIN_TRADES_FOR_INSIGHTS) return present(c, rules(c, "few_trades"), now, false);
+  return singleFlight(`${String(userId)}:${c.accountId}:${c.hash}`, () =>
+    resolve(userId, c, deps, now),
+  );
+}
+
+async function resolve(
+  userId: Types.ObjectId,
+  c: CollectedStats,
+  deps: InsightsDeps,
+  now: Date,
+): Promise<InsightsResult> {
+  const stored = await findReusable(userId, c, deps, now);
+  if (stored) return present(c, toOutcome(stored), stored.generatedAt, true);
+  if (!deps.generator) return present(c, rules(c, "no_key"), now, false);
+  if ((await generationsToday(userId, now)) >= deps.dailyLimit) {
+    return present(c, rules(c, "daily_limit"), now, false);
+  }
+  return present(c, await generate(userId, c, deps.generator, now), now, false);
+}
+
+/** Latest generation for this stats hash: an AI one always; a failed (rules) one only inside the retry window. */
+async function findReusable(
+  userId: Types.ObjectId,
+  c: CollectedStats,
+  deps: InsightsDeps,
+  now: Date,
+): Promise<Insight | null> {
+  const doc = await InsightModel.findOne({ userId, accountId: c.accountId, statsHash: c.hash })
+    .sort({ generatedAt: -1 })
+    .lean<Insight>();
+  if (!doc) return null;
+  const retryDue = now.getTime() - doc.generatedAt.getTime() >= RETRY_AFTER_FAILURE_MS;
+  return doc.source === "ai" || (deps.generator && !retryDue) ? doc : null;
+}
+
+function generationsToday(userId: Types.ObjectId, now: Date) {
+  return InsightModel.countDocuments({
+    userId,
+    llmCalls: { $gt: 0 },
+    generatedAt: { $gt: new Date(now.getTime() - DAY_MS) },
+  });
+}
 
 function describeProblems(problems: InsightProblem[]) {
   return problems
@@ -104,101 +200,30 @@ function describeProblems(problems: InsightProblem[]) {
     .join("\n");
 }
 
-export async function getInsights(
-  userId: Types.ObjectId,
-  accountId: string | undefined,
-  deps: InsightsDeps,
-): Promise<InsightsResult> {
-  const now = (deps.now ?? (() => new Date()))();
-  const c = await collectInsightStats(userId, accountId);
-  const base = { accountId: c.accountId, tradeCount: c.tradeCount };
-  const rules = (reason: InsightReason, items = ruleInsights(c.stats)): InsightsResult => ({
-    ...base,
-    items,
-    source: "rules",
-    reason,
-    generatedAt: now.toISOString(),
-    model: null,
-    promptVersion: null,
-    cached: false,
-  });
-
-  if (c.tradeCount < MIN_TRADES_FOR_INSIGHTS) return rules("few_trades", notEnoughData(c.stats));
-
-  const reusable = async () => {
-    const stored = await InsightModel.findOne({
-      userId,
-      accountId: c.accountId,
-      statsHash: c.hash,
-    })
-      .sort({ generatedAt: -1 })
-      .lean();
-    if (
-      !stored ||
-      (stored.source !== "ai" &&
-        deps.generator &&
-        now.getTime() - stored.generatedAt.getTime() >= RETRY_AFTER_FAILURE_MS)
-    ) {
-      return null;
-    }
-    return {
-      ...base,
-      items: stored.items as InsightItem[],
-      source: stored.source,
-      reason: (stored.reason as InsightReason | undefined) ?? null,
-      generatedAt: stored.generatedAt.toISOString(),
-      model: stored.model ?? null,
-      promptVersion: stored.promptVersion ?? null,
-      cached: true,
-    } satisfies InsightsResult;
-  };
-  const stored = await reusable();
-  if (stored) return stored;
-
-  const generator = deps.generator;
-  if (!generator) return rules("no_key");
-
-  const used = await InsightModel.countDocuments({
-    userId,
-    llmCalls: { $gt: 0 },
-    generatedAt: { $gt: new Date(now.getTime() - DAY_MS) },
-  });
-  if (used >= deps.dailyLimit) return rules("daily_limit");
-
-  // Parallel dashboard requests for the same stats share one generation.
-  const key = `${String(userId)}:${c.accountId}:${c.hash}`;
-  const running = inflight.get(key);
-  if (running) return running;
-  // Re-check inside the job: a request that missed the stored doc may arrive just after another finished.
-  const job = (async () => (await reusable()) ?? generate(userId, c, generator, now))().finally(
-    () => inflight.delete(key),
-  );
-  inflight.set(key, job);
-  return job;
+interface Conversation {
+  result: { ok: true; items: InsightItem[] } | { ok: false; reason: StoredFallbackReason };
+  model: string;
+  llmCalls: number;
+  usage: { inputTokens: number; outputTokens: number; costUsd: number };
 }
 
-async function generate(
-  userId: Types.ObjectId,
-  c: CollectedStats,
-  generator: InsightGenerator,
-  now: Date,
-): Promise<InsightsResult> {
-  const started = Date.now();
-  const usage = { inputTokens: 0, outputTokens: 0, costUsd: 0 };
-  let llmCalls = 0;
-  let model = generator.model;
-  let items: InsightItem[] | null = null;
-  let reason: InsightReason | null = null;
+/** Up to two model calls: the second gets the first one's problems as feedback. Never throws. */
+async function converse(c: CollectedStats, generator: InsightGenerator): Promise<Conversation> {
+  const conv: Conversation = {
+    result: { ok: false, reason: "invalid_output" },
+    model: generator.model,
+    llmCalls: 0,
+    usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 },
+  };
   let feedback: string | undefined;
-
   try {
-    for (let attempt = 0; attempt < 2 && !items; attempt++) {
-      llmCalls++;
+    while (conv.llmCalls < 2) {
+      conv.llmCalls++;
       const out = await generator.generate(c.stats, feedback);
-      model = out.model;
-      usage.inputTokens += out.usage.inputTokens;
-      usage.outputTokens += out.usage.outputTokens;
-      usage.costUsd += out.usage.costUsd;
+      conv.model = out.model;
+      conv.usage.inputTokens += out.usage.inputTokens;
+      conv.usage.outputTokens += out.usage.outputTokens;
+      conv.usage.costUsd += out.usage.costUsd;
       const checked =
         out.items === null
           ? {
@@ -212,30 +237,45 @@ async function generate(
               ],
             }
           : validateInsights(out.items, c.stats);
-      if (checked.problems.length === 0) items = checked.items;
-      else feedback = describeProblems(checked.problems);
+      if (checked.problems.length === 0) {
+        conv.result = { ok: true, items: checked.items };
+        break;
+      }
+      feedback = describeProblems(checked.problems);
     }
-    if (!items) reason = "invalid_output";
   } catch (err) {
-    reason = "llm_error";
+    conv.result = { ok: false, reason: "llm_error" };
     console.error(`insights: LLM call failed (${(err as Error).name}): ${(err as Error).message}`);
   }
+  return conv;
+}
 
+/** Asks the model, stores the generation (AI or rules fallback) and returns its outcome. */
+async function generate(
+  userId: Types.ObjectId,
+  c: CollectedStats,
+  generator: InsightGenerator,
+  now: Date,
+): Promise<Outcome> {
+  const started = Date.now();
+  const { result, model, llmCalls, usage } = await converse(c, generator);
   const latencyMs = Date.now() - started;
-  const source = items ? "ai" : "rules";
-  const finalItems = items ?? ruleInsights(c.stats);
+  const reason = result.ok ? undefined : result.reason;
+  const outcome: Outcome = result.ok
+    ? { source: "ai", items: result.items, model, promptVersion: PROMPT_VERSION }
+    : rules(c, result.reason);
   console.log(
-    `insights: ${source}${reason ? ` (${reason})` : ""} model=${model} calls=${llmCalls} ` +
+    `insights: ${outcome.source}${reason ? ` (${reason})` : ""} model=${model} calls=${llmCalls} ` +
       `in=${usage.inputTokens} out=${usage.outputTokens} cost=$${usage.costUsd.toFixed(4)} ${latencyMs}ms`,
   );
-  const doc = await InsightModel.create({
+  await InsightModel.create({
     userId,
     accountId: c.accountId,
     statsHash: c.hash,
     tradeCount: c.tradeCount,
-    items: finalItems,
-    source,
-    reason: reason ?? undefined,
+    items: outcome.items,
+    source: outcome.source,
+    reason,
     llmCalls,
     model,
     promptVersion: PROMPT_VERSION,
@@ -243,15 +283,5 @@ async function generate(
     latencyMs,
     generatedAt: now,
   });
-  return {
-    accountId: c.accountId,
-    tradeCount: c.tradeCount,
-    items: finalItems,
-    source,
-    reason,
-    generatedAt: doc.generatedAt.toISOString(),
-    model: source === "ai" ? model : null,
-    promptVersion: source === "ai" ? PROMPT_VERSION : null,
-    cached: false,
-  };
+  return outcome;
 }

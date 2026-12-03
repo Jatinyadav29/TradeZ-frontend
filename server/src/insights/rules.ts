@@ -36,7 +36,7 @@ function eligible<T extends Group>(groups: Record<string, T>) {
   return Object.entries(groups).filter(([, g]) => g.trades >= MIN_GROUP_TRADES);
 }
 
-export function notEnoughData(stats: InsightStats): InsightItem[] {
+function notEnoughData(stats: InsightStats): InsightItem[] {
   const n = stats.summary.trades;
   return [
     {

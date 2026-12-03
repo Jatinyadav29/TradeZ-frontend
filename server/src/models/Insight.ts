@@ -1,5 +1,10 @@
 import { Schema, model, type InferSchemaType } from "mongoose";
 
+export const INSIGHT_SOURCES = ["ai", "rules"] as const;
+/** Why a stored generation fell back to rules. (no_key / daily_limit / few_trades are never stored.) */
+export const STORED_FALLBACK_REASONS = ["llm_error", "invalid_output"] as const;
+export type StoredFallbackReason = (typeof STORED_FALLBACK_REASONS)[number];
+
 /** One generation of the AI Insight card for one account and one stats hash (ADR-31). */
 const insightSchema = new Schema(
   {
@@ -16,13 +21,14 @@ const insightSchema = new Schema(
         metric: { type: String, required: true },
       },
     ],
-    source: { type: String, enum: ["ai", "rules"], required: true },
-    /** Why rules were used: llm_error | invalid_output (stored), no_key | daily_limit (not stored). */
-    reason: { type: String },
+    source: { type: String, enum: INSIGHT_SOURCES, required: true },
+    /** Set when source is "rules": the model was tried and failed. */
+    reason: { type: String, enum: STORED_FALLBACK_REASONS },
     /** LLM calls this generation made (0–2); the daily cap counts generations with ≥ 1. */
     llmCalls: { type: Number, default: 0 },
-    model: { type: String },
-    promptVersion: { type: String },
+    /** The model that was called, also on a failed (rules) generation. */
+    model: { type: String, required: true },
+    promptVersion: { type: String, required: true },
     usage: {
       inputTokens: { type: Number },
       outputTokens: { type: Number },
