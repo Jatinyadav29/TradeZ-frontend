@@ -6,25 +6,35 @@ import { useAppAuth } from "../api/auth-context";
 const ExploreDemoButton = ({ className = "", children = "Explore Demo" }) => {
   const { isSignedIn, startDemo } = useAppAuth();
   const navigate = useNavigate();
-  const [state, setState] = useState({ loading: false, error: null });
+  const [state, setState] = useState({
+    loading: false,
+    waking: false,
+    error: null,
+  });
 
   const onClick = async () => {
     if (isSignedIn) return navigate("/app/dashboard");
-    setState({ loading: true, error: null });
+    setState({ loading: true, waking: false, error: null });
     try {
-      await startDemo();
+      await startDemo({
+        onRetry: () => setState((s) => ({ ...s, waking: true })),
+      });
       navigate("/app/dashboard");
     } catch (err) {
-      setState({ loading: false, error: err.message });
+      setState({ loading: false, waking: false, error: err.message });
       return;
     }
-    setState({ loading: false, error: null });
+    setState({ loading: false, waking: false, error: null });
   };
 
   return (
     <span className="relative w-full sm:w-auto">
       <button onClick={onClick} disabled={state.loading} className={className}>
-        {state.loading ? "Loading demo…" : children}
+        {state.waking
+          ? "Server is waking up, retrying…"
+          : state.loading
+            ? "Loading demo…"
+            : children}
       </button>
       {state.error && (
         <span className="absolute left-0 right-0 top-full mt-2 text-xs text-red-400 text-center">

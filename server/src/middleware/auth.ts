@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 import jwt from "jsonwebtoken";
 import { Types } from "mongoose";
 import { AppError } from "../lib/errors.js";
+import { getCache } from "../lib/cache.js";
 import { upsertClerkUser, type ClerkIdentity } from "../services/user.service.js";
 
 /** Verifies a Clerk session token and returns the identity, or throws. Injected for testability. */
@@ -15,6 +16,24 @@ export interface AuthOptions {
 interface DemoClaims {
   kind: "demo";
   sub: string;
+}
+
+/** clerkId → userId, so only a user's first request (per TTL) writes to the database. */
+export const USER_ID_CACHE_TTL_SECONDS = 600;
+const userIdKey = (clerkId: string) => `uid:clerk:${clerkId}`;
+
+async function resolveClerkUserId(identity: ClerkIdentity): Promise<Types.ObjectId> {
+  const cache = getCache();
+  const key = userIdKey(identity.clerkId);
+  try {
+    const hit = await cache.get(key);
+    if (hit && Types.ObjectId.isValid(hit)) return new Types.ObjectId(hit);
+  } catch {
+    // Cache down → fall through to the database (cache is never a dependency).
+  }
+  const user = await upsertClerkUser(identity);
+  cache.set(key, String(user._id), USER_ID_CACHE_TTL_SECONDS).catch(() => undefined);
+  return user._id;
 }
 
 function readBearer(header: string | undefined): string | null {
@@ -53,8 +72,7 @@ export function requireAuth({ verifyClerkToken, demoSecret }: AuthOptions): Requ
     } catch {
       throw AppError.unauthorized("Invalid or expired token");
     }
-    const user = await upsertClerkUser(identity);
-    req.auth = { userId: user._id, isDemo: false };
+    req.auth = { userId: await resolveClerkUserId(identity), isDemo: false };
     next();
   };
 }

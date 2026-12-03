@@ -1,7 +1,7 @@
 {
   "name": "tradez-backend",
   "version": "0.1.0",
-  "description": "TradeZ API — trading journal and analytics backend",
+  "description": "TradeZ API \u2014 trading journal and analytics backend",
   "main": "dist/server.js",
   "directories": {
     "doc": "docs"
@@ -54,6 +54,6 @@
   },
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   }
 }

@@ -1,10 +1,8 @@
-import { existsSync } from "node:fs";
 import { z } from "zod";
+import { compileOriginRegex, normalizeOrigin } from "../lib/cors.js";
+import { loadDotEnv } from "./dotenv.js";
 
-// Load server/.env for local runs (Render/CI inject real env vars; tests use defaults below).
-if (process.env.NODE_ENV !== "test" && existsSync(".env")) {
-  process.loadEnvFile(".env");
-}
+loadDotEnv();
 
 const isTest = process.env.NODE_ENV === "test";
 
@@ -21,12 +19,19 @@ const schema = z.object({
   CORS_ORIGIN: z
     .string()
     .default("http://localhost:5173")
-    .transform((v) =>
-      v
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
-    ),
+    .transform((v) => v.split(",").map(normalizeOrigin).filter(Boolean)),
+  /** Optional pattern for extra origins, e.g. Vercel previews. Anchored automatically. */
+  CORS_ORIGIN_REGEX: z
+    .string()
+    .optional()
+    .transform((v, ctx) => {
+      try {
+        return compileOriginRegex(v);
+      } catch {
+        ctx.addIssue({ code: "custom", message: "CORS_ORIGIN_REGEX is not a valid regex" });
+        return z.NEVER;
+      }
+    }),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -38,6 +43,24 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     throw new Error(`Invalid environment variables:\n${issues}`);
   }
   return parsed.data;
+}
+
+/** Every variable the server reads. Used for the startup report. */
+export const ENV_KEYS = [
+  "NODE_ENV",
+  "PORT",
+  "MONGODB_URI",
+  "REDIS_URL",
+  "CLERK_SECRET_KEY",
+  "CLERK_PUBLISHABLE_KEY",
+  "DEMO_JWT_SECRET",
+  "CORS_ORIGIN",
+  "CORS_ORIGIN_REGEX",
+] as const;
+
+/** "KEY=set" / "KEY=missing" for each variable. Never includes a value. */
+export function envPresence(source: NodeJS.ProcessEnv = process.env): string {
+  return ENV_KEYS.map((k) => `${k}=${source[k]?.trim() ? "set" : "missing"}`).join(" ");
 }
 
 export const env = loadEnv();

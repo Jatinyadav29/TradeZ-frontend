@@ -27,7 +27,8 @@ Portfolio-ready after Phase 2. Owner: Jatin (BCA 2026, job applications from Dec
 - Dashboard numbers come from `/api/v1/analytics/*`; `src/api/adapters.js` maps API → component shapes.
 - Dashboard components: `StatsPanel`, `PerformanceChart`, `TradingObjectives`, `MonthlyPnL`, `TopAssets`, `OrderFlowPnL`.
 - Trades components: `MasterDataTable`, `TradesAnalytics`.
-- `vercel.json` rewrites all routes to `index.html` (SPA).
+- `vercel.json`: framework vite, SPA rewrite to `index.html`, immutable `/assets/*` cache, security headers. No CSP yet (Clerk/fonts would need an allow-list).
+- Client tests need Node ≥22.22 (jsdom 31); older local Node fails with an undici `bind` error. CI uses current Node 22.
 
 ## Phase scope for current work
 
