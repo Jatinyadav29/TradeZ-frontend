@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@clerk/clerk-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, setTokenGetter } from "./client";
+import { withWakeRetry } from "./retry";
 import { AppAuthContext } from "./auth-context";
 
 const DEMO_KEY = "tradez_demo_session";
@@ -40,11 +41,13 @@ export function AuthBridge({ children }) {
     }
   }, [isSignedIn, demo, queryClient]);
 
-  const startDemo = useCallback(async () => {
-    const { token, expiresIn } = await api("/demo/session", {
-      method: "POST",
-      auth: false,
-    });
+  /** onRetry(attempt) fires while the server is waking up (first visit after it slept). */
+  const startDemo = useCallback(async ({ onRetry } = {}) => {
+    // Idempotent POST, so retrying a "no response" error is safe.
+    const { token, expiresIn } = await withWakeRetry(
+      () => api("/demo/session", { method: "POST", auth: false }),
+      { onRetry },
+    );
     const session = { token, expiresAt: Date.now() + (expiresIn - 60) * 1000 };
     sessionStorage.setItem(DEMO_KEY, JSON.stringify(session));
     setTokenGetter(async () => token);

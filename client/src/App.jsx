@@ -8,6 +8,8 @@ import {
 import { ClerkProvider, RedirectToSignIn, SignIn, SignUp } from "@clerk/clerk-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthBridge } from "./api/auth";
+import { retryDelay, shouldRetry } from "./api/retry";
+import ApiStatusBanner from "./Components/ApiStatusBanner";
 import { useAppAuth } from "./api/auth-context";
 import { dark } from "@clerk/themes";
 import { Provider } from "react-redux";
@@ -26,7 +28,9 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 30_000,
       refetchOnWindowFocus: false,
-      retry: (count, err) => count < 2 && !(err?.status >= 400 && err?.status < 500),
+      // Retry only "no response" (status 0) with backoff — a sleeping Render instance.
+      retry: shouldRetry,
+      retryDelay,
     },
   },
 });
@@ -117,6 +121,7 @@ const App = () => {
       }}
     >
       <QueryClientProvider client={queryClient}>
+        <ApiStatusBanner />
         <AuthBridge>
           <Provider store={store}>
             <RouterProvider router={router} />
