@@ -9,11 +9,14 @@ import { tradesRouter } from "./routes/trades.routes.js";
 import { accountsRouter } from "./routes/accounts.routes.js";
 import { demoRouter } from "./routes/demo.routes.js";
 import { analyticsRouter } from "./routes/analytics.routes.js";
+import { originMatcher } from "./lib/cors.js";
 
 export interface AppDeps {
   verifyClerkToken: ClerkVerifier;
   demoSecret: string;
   corsOrigins: string[];
+  /** Extra allowed origins (CORS_ORIGIN_REGEX), e.g. Vercel preview URLs. */
+  corsOriginRegex?: RegExp;
   isProd?: boolean;
   /** Disable in tests. */
   rateLimit?: boolean;
@@ -24,7 +27,14 @@ export function createApp(deps: AppDeps) {
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
   app.use(helmet());
-  app.use(cors({ origin: deps.corsOrigins, credentials: false }));
+  const isAllowedOrigin = originMatcher(deps.corsOrigins, deps.corsOriginRegex);
+  app.use(
+    cors({
+      // No Origin header (curl, health checks, server-to-server) → no CORS headers needed.
+      origin: (origin, cb) => cb(null, origin === undefined ? false : isAllowedOrigin(origin)),
+      credentials: false,
+    }),
+  );
   app.use(express.json({ limit: "200kb" }));
 
   const v1 = express.Router();

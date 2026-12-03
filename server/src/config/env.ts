@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { z } from "zod";
+import { compileOriginRegex, normalizeOrigin } from "../lib/cors.js";
 
 // Load server/.env for local runs (Render/CI inject real env vars; tests use defaults below).
 if (process.env.NODE_ENV !== "test" && existsSync(".env")) {
@@ -21,12 +22,19 @@ const schema = z.object({
   CORS_ORIGIN: z
     .string()
     .default("http://localhost:5173")
-    .transform((v) =>
-      v
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
-    ),
+    .transform((v) => v.split(",").map(normalizeOrigin).filter(Boolean)),
+  /** Optional pattern for extra origins, e.g. Vercel previews. Anchored automatically. */
+  CORS_ORIGIN_REGEX: z
+    .string()
+    .optional()
+    .transform((v, ctx) => {
+      try {
+        return compileOriginRegex(v);
+      } catch {
+        ctx.addIssue({ code: "custom", message: "CORS_ORIGIN_REGEX is not a valid regex" });
+        return z.NEVER;
+      }
+    }),
 });
 
 export type Env = z.infer<typeof schema>;

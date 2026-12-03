@@ -16,6 +16,7 @@ async function main() {
     verifyClerkToken: clerkVerifier(env.CLERK_SECRET_KEY),
     demoSecret: env.DEMO_JWT_SECRET,
     corsOrigins: env.CORS_ORIGIN,
+    corsOriginRegex: env.CORS_ORIGIN_REGEX,
     isProd: env.NODE_ENV === "production",
   });
   const server = app.listen(env.PORT, () => {
