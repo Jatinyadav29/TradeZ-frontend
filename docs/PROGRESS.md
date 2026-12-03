@@ -1,11 +1,11 @@
 # Progress
 
 **Active phase:** Phase 4 — AI + paper trading (branch `phase-4-ai`)
-**Status:** Phases 0–3 merged (PR #10); Phase 4 task list written · **Last updated:** 2026-12-03
+**Status:** Phases 0–3 merged (PR #10); Phase 4 in progress (4.1–4.2 done) · **Last updated:** 2026-12-03
 
 ## Next action
 
-Agent: Phase 4, task 4.2 (insight stats payload + `statsHash`).
+Agent: Phase 4, task 4.3 (rule-based insights + validator; pure, no key needed).
 Jatin (when convenient): add `TWELVE_DATA_API_KEY` in Render and open `/app/market` on prod (DEPLOY_CHECKLIST →
 Phase 3 line); for 4.4 an `ANTHROPIC_API_KEY` (console.anthropic.com) — without it insights stay rule-based.
 Still open from before: dedupe migration on prod + `/app/dashboard` Network check (Blockers).
@@ -114,7 +114,7 @@ Design: ARCHITECTURE → Market data; ADR-26..29.
 Design: ARCHITECTURE → AI insights, Paper trading; ADR-30..33. Plan doc: "TradeZ Upgrade Plan" → AI insights, Phase 4.
 
 - [x] 4.1 Task list + design (this list, ARCHITECTURE sections, ADR-30..33)
-- [ ] 4.2 Stats payload: `buildInsightStats` from the existing pipelines + a behaviour pipeline (streaks, avg R winners vs losers, trades after a loss, weekday); canonical JSON → `statsHash`; tests on a fixed seed
+- [x] 4.2 Stats payload: `buildInsightStats` from the existing pipelines + a behaviour pipeline (streaks, avg R winners vs losers, trades after a loss, weekday); canonical JSON → `statsHash`; tests on a fixed seed (behaviour matches a plain-JS reference; the seed's planted "worse after two losses" pattern shows up)
 - [ ] 4.3 Rule-based insights (pure, ≥ 10-trade thresholds) + insight validator (Zod shape, `metric` must exist in the payload, no buy/sell advice)
 - [ ] 4.4 LLM insights: `@anthropic-ai/sdk`, structured output, versioned system prompt, retry once → rules; client injected (fake in tests); `Insight` model; `GET /insights` (hash cache, daily generation cap, rate limiter); demo allowed (seed hash is stable → one call)
 - [ ] 4.5 Client: AI Insight card on Dashboard (hook + adapter, "from your last N trades", AI vs rules label, empty/error states); tests
@@ -140,7 +140,7 @@ Measured by `npm run bench` on the GitHub Actions runner, in-memory MongoDB, 50,
 | Summary pipeline, no index → index           | 17.7 → 6.4 ms                              | 38.7 → 42.5 ms |
 | Dashboard API (4 analytics calls), no cache  | 22.2 ms                                    | 148.6 ms       |
 | Dashboard API, cache warm (in-memory)        | 10.4 ms                                    | 18.0 ms        |
-| Backend tests                                | 157 unit + 43 integration                  |                |
+| Backend tests                                | 170 unit + 45 integration                  |                |
 | Client tests                                 | 48 (+ market page, adapters)               |                |
 | Quote latency, Binance event → socket client | p50 192 ms · p95 437 ms (88 quotes / 30 s) |                |
 
@@ -150,13 +150,14 @@ Note: at 20k trades for one user the index no longer helps the full-history pipe
 
 ## Session log (newest first)
 
-| Date       | Agent/session         | Done                                                                                                                                                                                      | Next                           |
-| ---------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| 2026-12-03 | Claude (Phase 3)      | Live market: Binance WS + Twelve Data poller (credit budget, snapshots) + FF calendar; inline worker; /market/\* + Socket.IO; Market Terminal on live data; 157 unit + 43 int + 48 client | Jatin: merge + Twelve Data key |
-| 2026-12-03 | Claude (default acct) | Default-account race: partial unique index, atomic upserts, sorted reads, tolerant index sync, dedupe migration (--dry-run); empty states + Live badge; 100 unit + 38 int + 33 client     | Jatin: merge + run migration   |
-| 2026-12-03 | Claude (auth race)    | Fixed prod 401s: token source set during AuthBridge render, isReady gate, 401 refresh-retry once, cache reset on auth change; 7 auth tests (24 client), 98 server unit                    | Jatin: merge + Network check   |
-| 2026-12-03 | Claude (deploy prep)  | Diagnosed empty deploy (no `VITE_API_URL` in Vercel build); render.yaml, CORS regex, Clerk azp, auth user cache, wake-up retry, deploy docs; 98 unit + 30 int + 17 client tests           | Jatin: deploy checklist        |
-| 2026-12-02 | Claude (8 PM run)     | Phase 1 done: trades/accounts CRUD, CSV import, demo seed + session, Trade History + Explore Demo on API; CI green                                                                        | 2.1 pipelines                  |
-| 2026-12-02 | Claude (restructure)  | Monorepo: client/ + server/ (backend history kept via subtree), root CI, docs at root                                                                                                     | 1.3 Trades CRUD                |
-| 2026-12-02 | Claude                | Phase 0 code scaffold; models 1.1; derive 1.2; 41 unit tests green; lint/typecheck/build green; 3 commits                                                                                 | 1.3 Trades CRUD (8 PM)         |
-| 2026-12-02 | Claude (setup)        | Created AI context files; verified frontend repo facts                                                                                                                                    | Start Phase 1                  |
+| Date       | Agent/session          | Done                                                                                                                                                                                      | Next                           |
+| ---------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| 2026-12-03 | Claude (Phase 4 start) | Phase 4 task list + design (ADR-30..33); 4.2 insight stats payload: behaviour pipeline (streaks, after-loss, R split), canonical hash, metric paths; 170 unit + 45 int                    | 4.3 rule insights              |
+| 2026-12-03 | Claude (Phase 3)       | Live market: Binance WS + Twelve Data poller (credit budget, snapshots) + FF calendar; inline worker; /market/\* + Socket.IO; Market Terminal on live data; 157 unit + 43 int + 48 client | Jatin: merge + Twelve Data key |
+| 2026-12-03 | Claude (default acct)  | Default-account race: partial unique index, atomic upserts, sorted reads, tolerant index sync, dedupe migration (--dry-run); empty states + Live badge; 100 unit + 38 int + 33 client     | Jatin: merge + run migration   |
+| 2026-12-03 | Claude (auth race)     | Fixed prod 401s: token source set during AuthBridge render, isReady gate, 401 refresh-retry once, cache reset on auth change; 7 auth tests (24 client), 98 server unit                    | Jatin: merge + Network check   |
+| 2026-12-03 | Claude (deploy prep)   | Diagnosed empty deploy (no `VITE_API_URL` in Vercel build); render.yaml, CORS regex, Clerk azp, auth user cache, wake-up retry, deploy docs; 98 unit + 30 int + 17 client tests           | Jatin: deploy checklist        |
+| 2026-12-02 | Claude (8 PM run)      | Phase 1 done: trades/accounts CRUD, CSV import, demo seed + session, Trade History + Explore Demo on API; CI green                                                                        | 2.1 pipelines                  |
+| 2026-12-02 | Claude (restructure)   | Monorepo: client/ + server/ (backend history kept via subtree), root CI, docs at root                                                                                                     | 1.3 Trades CRUD                |
+| 2026-12-02 | Claude                 | Phase 0 code scaffold; models 1.1; derive 1.2; 41 unit tests green; lint/typecheck/build green; 3 commits                                                                                 | 1.3 Trades CRUD (8 PM)         |
+| 2026-12-02 | Claude (setup)         | Created AI context files; verified frontend repo facts                                                                                                                                    | Start Phase 1                  |
