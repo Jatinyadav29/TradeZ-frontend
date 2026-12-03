@@ -3,6 +3,7 @@ import TradesAnalytics from "../Components/trades/TradesAnalytics";
 import MasterDataTable from "../Components/trades/MasterDataTable";
 import TradeFormModal from "../Components/trades/TradeFormModal";
 import ImportModal from "../Components/trades/ImportModal";
+import EmptyTradesState from "../Components/trades/EmptyTradesState";
 import {
   useDeleteTrade,
   useMe,
@@ -35,6 +36,8 @@ const Trades = () => {
   const me = useMe();
   const del = useDeleteTrade();
   const trades = query.data?.trades ?? [];
+  const filtered = !!(symbol || side || result);
+  const noTradesAtAll = query.isSuccess && trades.length === 0 && !filtered;
   const equity = useEquity("ALL");
   const assets = useByAsset();
   const startingBalance =
@@ -198,6 +201,12 @@ const Trades = () => {
           <p className="text-sm">Loading trades…</p>
         ) : query.isError ? (
           <p className="text-sm text-red-400">{query.error.message}</p>
+        ) : noTradesAtAll ? (
+          <EmptyTradesState
+            bare
+            onAdd={openAdd}
+            onImport={() => setImportOpen(true)}
+          />
         ) : (
           <MasterDataTable
             trades={trades}

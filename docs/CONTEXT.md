@@ -26,7 +26,7 @@ Portfolio-ready after Phase 2. Owner: Jatin (BCA 2026, job applications from Dec
 - Components still render the old trade shape `{ id, asset, type, entry, exit, pnl, status, date }`; `toUiTrade()` produces it from the API trade.
 - Dashboard numbers come from `/api/v1/analytics/*`; `src/api/adapters.js` maps API → component shapes.
 - Dashboard components: `StatsPanel`, `PerformanceChart`, `TradingObjectives`, `MonthlyPnL`, `TopAssets`, `OrderFlowPnL`.
-- Trades components: `MasterDataTable`, `TradesAnalytics`.
+- Trades components: `MasterDataTable`, `TradesAnalytics`, `EmptyTradesState` (0-trade next steps on Trades + Dashboard).
 - `vercel.json`: framework vite, SPA rewrite to `index.html`, immutable `/assets/*` cache, security headers. No CSP yet (Clerk/fonts would need an allow-list).
 - Client tests need Node ≥22.22 (jsdom 31); older local Node fails with an undici `bind` error. CI uses current Node 22.
 

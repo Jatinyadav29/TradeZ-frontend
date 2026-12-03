@@ -7,6 +7,9 @@ import TradingObjectives from "../Components/dashboard/TradingObjectives";
 import MonthlyPnL from "../Components/dashboard/MonthlyPnL";
 import TopAssets from "../Components/dashboard/TopAssets";
 import OrderFlowPnL from "../Components/dashboard/OrderFlowPnL";
+import EmptyTradesState from "../Components/trades/EmptyTradesState";
+import TradeFormModal from "../Components/trades/TradeFormModal";
+import ImportModal from "../Components/trades/ImportModal";
 import {
   CardError,
   CardSkeleton,
@@ -30,6 +33,8 @@ const thisMonth = () => {
 const Dashboard = () => {
   const accountId = useSelector((s) => s.ui.accountId) ?? undefined;
   const [month, setMonth] = useState(thisMonth);
+  const [formOpen, setFormOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const summary = useSummary(accountId);
   const equity = useEquity("ALL", accountId);
@@ -95,6 +100,7 @@ const Dashboard = () => {
   };
 
   const s = summary.data;
+  const noTrades = s?.trades === 0;
 
   return (
     <div className="w-full max-w-400 mx-auto space-y-6 sm:space-y-8 pb-12 animate-in fade-in duration-500">
@@ -121,7 +127,12 @@ const Dashboard = () => {
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2 h-full">
-          {equity.isError ? (
+          {noTrades ? (
+            <EmptyTradesState
+              onAdd={() => setFormOpen(true)}
+              onImport={() => setImportOpen(true)}
+            />
+          ) : equity.isError ? (
             <CardError error={equity.error} onRetry={equity.refetch} />
           ) : !equity.data ? (
             <CardSkeleton />
@@ -171,6 +182,13 @@ const Dashboard = () => {
           maxAbsPnl={maxAbsPnl}
         />
       )}
+
+      <TradeFormModal
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        trade={null}
+      />
+      <ImportModal open={importOpen} onClose={() => setImportOpen(false)} />
     </div>
   );
 };

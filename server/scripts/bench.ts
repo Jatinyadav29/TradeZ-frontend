@@ -12,7 +12,7 @@ import { setCache, MemoryCache, type Cache } from "../src/lib/cache.js";
 import { seedDemo, createDemoSession } from "../src/services/demo.service.js";
 import { TradeModel } from "../src/models/Trade.js";
 import { UserModel } from "../src/models/User.js";
-import { AccountModel } from "../src/models/Account.js";
+import { AccountModel, DEFAULT_ACCOUNT_SORT } from "../src/models/Account.js";
 import { equityPipeline, summaryPipeline, type Scope } from "../src/pipelines/index.js";
 import { generateDemoTrades } from "../src/lib/seed-data.js";
 import { deriveTradeFields } from "../src/lib/derive.js";
@@ -85,7 +85,9 @@ const rows: string[] = [];
 for (const n of SIZES) {
   await seedDemo({ count: n, endDate: new Date("2026-11-30T00:00:00Z") });
   const user = await UserModel.findOne({ isDemo: true }).lean();
-  const account = await AccountModel.findOne({ userId: user!._id, isDefault: true }).lean();
+  const account = await AccountModel.findOne({ userId: user!._id, isDefault: true })
+    .sort(DEFAULT_ACCOUNT_SORT)
+    .lean();
   const scope: Scope = { userId: user!._id, accountId: account!._id };
   const { token } = await createDemoSession(SECRET);
   const auth = `Bearer ${token}`;

@@ -82,3 +82,23 @@ curl -s -o /dev/null -D - -X OPTIONS $API/api/v1/me \
 ```
 
 Then open the Vercel URL → **Explore Demo** → the dashboard shows numbers.
+
+**8. Migrations (one-off, from your laptop).** Run once against production per migration, in order.
+
+_Dedupe default accounts (ADR-24)._ Before this fix, concurrent first requests could give a user several
+`isDefault` accounts. The API now relies on the unique index `userId_default_unique` (one default
+account per user), which MongoDB can only build once the duplicates are gone. Until then the API still
+starts and logs `mongodb: index sync failed for Account …`.
+
+```bash
+cd server && npm ci
+export MONGODB_URI="mongodb+srv://USER:PASS@cluster0.xxxxx.mongodb.net/tradez?retryWrites=true&w=majority"
+npm run migrate:dedupe-accounts -- --dry-run   # 1. prints users/accounts/trades it would change; writes nothing
+npm run migrate:dedupe-accounts                # 2. merges, then builds the index → "userId_default_unique present"
+```
+
+Step 2 keeps each user's oldest default account, moves trades and import batches from the duplicates
+to it, deletes the duplicates, and only then syncs the Account indexes. It is safe to re-run (a second
+run reports 0). Add `REDIS_URL` to drop cached analytics for the affected users; without Redis the
+API's in-memory cache expires within 10 minutes. Every later API start also syncs indexes, so a
+restart after step 2 is a no-op.

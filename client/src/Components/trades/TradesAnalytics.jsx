@@ -95,10 +95,12 @@ const TradesAnalytics = ({ equityPoints, startingBalance, assets }) => {
               Balance across {equityPoints?.length ?? 0} trading days
             </p>
           </div>
-          <span className="bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 px-2 py-0.5 rounded text-[10px] font-bold uppercase flex items-center gap-1.5 shrink-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            Live
-          </span>
+          {analyticsData.chartData.length > 0 && (
+            <span className="bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 px-2 py-0.5 rounded text-[10px] font-bold uppercase flex items-center gap-1.5 shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              Live
+            </span>
+          )}
         </div>
 
         <div className="flex-1 w-full min-h-40 sm:min-h-50 -ml-2 sm:ml-0">

@@ -20,6 +20,20 @@ const accountSchema = new Schema(
   { timestamps: true },
 );
 
+// At most one default account per user (ADR-24). Concurrent first requests race to create it;
+// this index makes the loser's upsert fail with E11000 instead of inserting a duplicate.
+accountSchema.index(
+  { userId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { isDefault: true },
+    name: "userId_default_unique",
+  },
+);
+
+/** Sort that picks the same "default" account every time (oldest first). */
+export const DEFAULT_ACCOUNT_SORT = { createdAt: 1, _id: 1 } as const;
+
 export type Account = InferSchemaType<typeof accountSchema>;
 export type AccountDoc = HydratedDocument<Account>;
 export const AccountModel = model("Account", accountSchema);
