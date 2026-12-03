@@ -10,6 +10,12 @@ import { MIN_GROUP_TRADES, MIN_TRADES_FOR_INSIGHTS, type InsightStats } from "./
 
 /** Win-rate drop (percentage points) after two losses that counts as tilt. Demo seed: 41.8% → 37.9%. */
 export const TILT_DROP_POINTS = 3;
+/** Profit factor from which a positive edge is called a strength ("good") rather than neutral. */
+const STRONG_PROFIT_FACTOR = 1.5;
+/** Average losing R below this means losses run past the planned 1R stop. */
+const LOSS_OVERRUN_R = -1.2;
+/** Average winning R from which winners are called out as paying well. */
+const STRONG_WINNER_R = 1.5;
 
 const pct = (v: number) => `${v.toFixed(1)}%`;
 const money = (v: number) =>
@@ -57,7 +63,7 @@ export function ruleInsights(stats: InsightStats): InsightItem[] {
         ? {
             title: "Your edge is positive",
             body: `Profit factor is ${s.profitFactor.toFixed(2)} over ${s.trades} trades: winners bring in ${s.profitFactor.toFixed(2)}× what losers cost.`,
-            severity: s.profitFactor >= 1.5 ? "good" : "info",
+            severity: s.profitFactor >= STRONG_PROFIT_FACTOR ? "good" : "info",
             metric: "summary.profitFactor",
           }
         : {
@@ -111,14 +117,14 @@ export function ruleInsights(stats: InsightStats): InsightItem[] {
   }
 
   // Losses running past the stop.
-  if (b.avgRLosers !== null && b.avgRLosers < -1.2) {
+  if (b.avgRLosers !== null && b.avgRLosers < LOSS_OVERRUN_R) {
     out.push({
       title: "Losses run past the stop",
       body: `Your average losing trade is ${r(b.avgRLosers)} — bigger than the 1R your stop planned for.`,
       severity: "warning",
       metric: "behaviour.avgRLosers",
     });
-  } else if (b.avgRWinners !== null && b.avgRWinners >= 1.5) {
+  } else if (b.avgRWinners !== null && b.avgRWinners >= STRONG_WINNER_R) {
     out.push({
       title: "Winners pay well",
       body: `Your average winning trade is ${r(b.avgRWinners)} on planned risk.`,

@@ -169,9 +169,9 @@ const INSIGHT_REASON_NOTES = {
 /** GET /insights → AI Insight card props. */
 export function toInsightCard(res) {
   const isAi = res.source === "ai";
-  const n = res.tradeCount ?? 0;
+  const n = res.tradeCount;
   return {
-    items: (res.items ?? []).map((it, i) => ({
+    items: res.items.map((it, i) => ({
       ...it,
       key: `${i}-${it.metric}`,
     })),
@@ -179,7 +179,6 @@ export function toInsightCard(res) {
     sourceLabel: isAi ? "AI" : "Rules",
     basis: `From your last ${n.toLocaleString("en-US")} trade${n === 1 ? "" : "s"}`,
     note: isAi ? null : (INSIGHT_REASON_NOTES[res.reason] ?? null),
-    model: res.model ?? null,
-    generatedAt: res.generatedAt ?? null,
+    model: res.model,
   };
 }
