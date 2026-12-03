@@ -1,9 +1,14 @@
 import mongoose from "mongoose";
 
-export async function connectDb(uri: string) {
+/**
+ * Connect without Mongoose's automatic per-model index build (it would race the explicit sync and
+ * fail silently); indexes are built by `syncIndexesSafely` unless `syncIndexes: false`
+ * (the dedupe migration builds them only after it has removed duplicates).
+ */
+export async function connectDb(uri: string, opts: { syncIndexes?: boolean } = {}) {
   mongoose.set("strictQuery", true);
-  await mongoose.connect(uri, { serverSelectionTimeoutMS: 10_000 });
-  await syncIndexesSafely();
+  await mongoose.connect(uri, { serverSelectionTimeoutMS: 10_000, autoIndex: false });
+  if (opts.syncIndexes !== false) await syncIndexesSafely();
   return mongoose.connection;
 }
 
