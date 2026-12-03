@@ -4,6 +4,7 @@ import { AccountModel } from "../models/Account.js";
 import { TradeModel } from "../models/Trade.js";
 import { AppError } from "../lib/errors.js";
 import { generateDemoTrades } from "../lib/seed-data.js";
+import { findDefaultAccount } from "./user.service.js";
 
 export const DEMO_TOKEN_TTL_SECONDS = 2 * 60 * 60;
 
@@ -23,7 +24,7 @@ export async function seedDemo(opts: { count?: number; endDate?: Date } = {}) {
     (await UserModel.findOne({ isDemo: true })) ??
     (await UserModel.create({ isDemo: true, name: "Demo Trader", email: "demo@tradez.app" }));
 
-  let account = await AccountModel.findOne({ userId: user._id, isDefault: true });
+  let account = await findDefaultAccount(user._id);
   if (!account) {
     account = await AccountModel.create({
       userId: user._id,
