@@ -6,7 +6,8 @@ import {
   createClaudeGenerator,
   parseOutput,
 } from "../../src/insights/llm.js";
-import { behaviourStats, buildInsightStats } from "../../src/insights/stats.js";
+import { buildInsightStats } from "../../src/insights/stats.js";
+import { behaviourStats } from "../../src/lib/behaviour.js";
 
 const stats = buildInsightStats({
   summary: {
@@ -90,7 +91,9 @@ describe("createClaudeGenerator", () => {
     };
     expect(config.effort).toBe("low");
     expect(config.format.type).toBe("json_schema");
-    expect(JSON.stringify(config.format.schema)).toContain("insights");
+    const schema = JSON.stringify(config.format.schema);
+    expect(schema).toContain("insights");
+    expect(schema).toContain('"enum":["info","warning","good"]');
     const messages = body.messages as { role: string; content: string }[];
     expect(messages).toHaveLength(1);
     expect(messages[0]!.content).toContain('"profitFactor":1.6');
@@ -127,10 +130,13 @@ describe("parseOutput", () => {
   it("returns the insights array for valid JSON", () => {
     expect(parseOutput(JSON.stringify({ insights: items }))).toEqual(items);
   });
-  it("returns null for non-JSON, empty text, or the wrong shape", () => {
+  it("returns null for non-JSON, empty text, or no insights key", () => {
     expect(parseOutput("")).toBeNull();
     expect(parseOutput("Sure! Here are your insights")).toBeNull();
+    expect(parseOutput("null")).toBeNull();
     expect(parseOutput(JSON.stringify({ items }))).toBeNull();
-    expect(parseOutput(JSON.stringify({ insights: [{ title: "x" }] }))).toBeNull();
+  });
+  it("leaves the item shape to validateInsights", () => {
+    expect(parseOutput(JSON.stringify({ insights: [{ title: "x" }] }))).toEqual([{ title: "x" }]);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildInsightStats, behaviourStats, type StatsInput } from "../../src/insights/stats.js";
+import { buildInsightStats, type StatsInput } from "../../src/insights/stats.js";
+import { behaviourStats } from "../../src/lib/behaviour.js";
 import { ruleInsights } from "../../src/insights/rules.js";
 import { validateInsights } from "../../src/insights/insight.js";
 import { generateDemoTrades } from "../../src/lib/seed-data.js";
