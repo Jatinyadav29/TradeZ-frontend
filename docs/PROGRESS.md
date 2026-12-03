@@ -1,27 +1,33 @@
 # Progress
 
 **Active phase:** Phase 3 — Live market (not started)
-**Status:** Phases 0–2 code-complete; deploy prep done on `deploy-ready` (PR open) · **Last updated:** 2026-12-03
+**Status:** Phases 0–2 code-complete and deployed; auth token race fix on `fix-auth-token-race` (PR open) · **Last updated:** 2026-12-03
 
 ## Next action
 
-Jatin: merge the `deploy-ready` PR, then work through [`docs/DEPLOY_CHECKLIST.md`](DEPLOY_CHECKLIST.md) top to bottom (Atlas → Upstash → Render → seed → Vercel env + redeploy → Clerk → smoke test).
-Agent (next session): if Jatin reports a deploy problem, fix it first; otherwise Phase 3, task 3.1 — `market-worker` with the Binance WebSocket; choose the forex/indices provider first (ADR open question).
+Jatin: merge the `fix-auth-token-race` PR, let Vercel redeploy, then check: open `/app/dashboard` signed in → DevTools → Network → the `/api/v1/analytics/*` calls return 200 and carry `Authorization: Bearer …`. Also try Explore Demo and sign-out → sign-in.
+Agent (next session): if that check fails, fix it first; otherwise Phase 3, task 3.1 — `market-worker` with the Binance WebSocket; choose the forex/indices provider first (ADR open question).
 
 ## Blockers / needs Jatin
 
-Root cause of the empty deployed app (verified 2026-12-03): the live Vercel bundle has `"http://localhost:4000"` baked in because `VITE_API_URL` is not set in Vercel. Full steps with exact values: `docs/DEPLOY_CHECKLIST.md`.
+Prod (2026-12-03, Jatin): server, Clerk keys, CORS and `VITE_API_URL` verified working (a request sent by hand with a Clerk token → 200). The 401s were the client token race fixed below.
 
-- [ ] Merge the `deploy-ready` PR
-- [ ] Atlas: M0 cluster, `readWrite` user, Network Access `0.0.0.0/0`, URI with `/tradez`
-- [ ] Upstash Redis → `REDIS_URL` (optional)
-- [ ] Render: Blueprint from `render.yaml` (or fix the existing service's build command/root dir), fill `MONGODB_URI`, `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `CORS_ORIGIN`, optional `REDIS_URL`/`CORS_ORIGIN_REGEX`
-- [ ] GitHub secret `RENDER_DEPLOY_HOOK` (Blueprint has `autoDeploy: false`)
-- [ ] `cd server && MONGODB_URI="…" npm run seed` once (Explore Demo is 503 `DEMO_NOT_SEEDED` until then)
-- [ ] Vercel: Root Directory `client`; env `VITE_API_URL` = Render URL + `VITE_CLERK_PUBLISHABLE_KEY` (same Clerk instance), Production + Preview; **redeploy**
-- [ ] Smoke test (curl health + demo session + CORS preflight) and a browser check of demo + sign-in
-- [ ] Optional: rename GitHub repo `TradeZ-frontend` → `TradeZ`
-- [ ] Local: client tests need Node ≥22.22 (jsdom 31); this Mac's `/usr/local/bin/node` is 22.14 — `brew`'s Node 26 works
+- [x] Merge the `deploy-ready` PR (#7)
+- [x] Atlas, Render, Vercel env, Clerk (verified by the hand-sent 200 above)
+- [ ] Merge `fix-auth-token-race` PR + post-deploy check above
+- [ ] Confirm `npm run seed` ran (Explore Demo is 503 `DEMO_NOT_SEEDED` otherwise) and `RENDER_DEPLOY_HOOK` secret is set
+- [ ] Optional: Upstash `REDIS_URL`; rename GitHub repo `TradeZ-frontend` → `TradeZ`
+- [ ] Local: client tests need Node ≥22.22 (jsdom 31); this Mac's `/usr/local/bin/node` is 22.14 — `brew`'s Node (`/opt/homebrew/bin`) works
+
+## Auth token race fix (2026-12-03, branch `fix-auth-token-race`)
+
+- [x] Root cause: `AuthBridge` set the token getter in a `useEffect`; child effects run first, so queries fired with no `Authorization` → 401, never retried
+- [x] Token source registered synchronously during `AuthBridge` render (ADR-23); demo token unchanged
+- [x] `ProtectedRoute` → own file, waits for `isReady`
+- [x] 401 while signed in to Clerk → `getToken({ skipCache: true })` → retry once, else show the error
+- [x] Identity change (sign-in/out, user switch, enter/exit demo) resets the query cache
+- [x] Tests: real `AuthBridge` + mocked `useAuth`/`fetch` (first request carries the token, demo token, gate, retry-once, demo→sign-in) — reproduced the bug before the fix
+- [x] Server `returnDocument: "after"` and `clerkId → userId` cache: already on `main` from #7, no change
 
 ## Deploy prep (2026-12-03, branch `deploy-ready`)
 
@@ -83,23 +89,24 @@ Live market · AI + paper trading · Polish and ship.
 
 Measured by `npm run bench` on the GitHub Actions runner, in-memory MongoDB, 50,000 other users' trades in the collection, p95 of 30 runs (2 Dec 2026). Re-run against Atlas after deploy.
 
-| Metric                                      | 2,200 trades             | 20,000 trades  |
-| ------------------------------------------- | ------------------------ | -------------- |
-| Equity pipeline, no index → index           | 18.4 → 7.6 ms            | 55.6 → 53.6 ms |
-| Summary pipeline, no index → index          | 17.7 → 6.4 ms            | 38.7 → 42.5 ms |
-| Dashboard API (4 analytics calls), no cache | 22.2 ms                  | 148.6 ms       |
-| Dashboard API, cache warm (in-memory)       | 10.4 ms                  | 18.0 ms        |
-| Backend tests                               | 98 unit + 30 integration |                |
-| Client tests                                | 17 (smoke + API/retry)   |                |
+| Metric                                      | 2,200 trades                  | 20,000 trades  |
+| ------------------------------------------- | ----------------------------- | -------------- |
+| Equity pipeline, no index → index           | 18.4 → 7.6 ms                 | 55.6 → 53.6 ms |
+| Summary pipeline, no index → index          | 17.7 → 6.4 ms                 | 38.7 → 42.5 ms |
+| Dashboard API (4 analytics calls), no cache | 22.2 ms                       | 148.6 ms       |
+| Dashboard API, cache warm (in-memory)       | 10.4 ms                       | 18.0 ms        |
+| Backend tests                               | 98 unit + 30 integration      |                |
+| Client tests                                | 24 (smoke + API/retry + auth) |                |
 
 Note: at 20k trades for one user the index no longer helps the full-history pipelines (they read every trade of that user anyway); the cache is what keeps the dashboard fast.
 
 ## Session log (newest first)
 
-| Date       | Agent/session        | Done                                                                                                                                                                            | Next                    |
-| ---------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| 2026-12-03 | Claude (deploy prep) | Diagnosed empty deploy (no `VITE_API_URL` in Vercel build); render.yaml, CORS regex, Clerk azp, auth user cache, wake-up retry, deploy docs; 98 unit + 30 int + 17 client tests | Jatin: deploy checklist |
-| 2026-12-02 | Claude (8 PM run)    | Phase 1 done: trades/accounts CRUD, CSV import, demo seed + session, Trade History + Explore Demo on API; CI green                                                              | 2.1 pipelines           |
-| 2026-12-02 | Claude (restructure) | Monorepo: client/ + server/ (backend history kept via subtree), root CI, docs at root                                                                                           | 1.3 Trades CRUD         |
-| 2026-12-02 | Claude               | Phase 0 code scaffold; models 1.1; derive 1.2; 41 unit tests green; lint/typecheck/build green; 3 commits                                                                       | 1.3 Trades CRUD (8 PM)  |
-| 2026-12-02 | Claude (setup)       | Created AI context files; verified frontend repo facts                                                                                                                          | Start Phase 1           |
+| Date       | Agent/session        | Done                                                                                                                                                                            | Next                         |
+| ---------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 2026-12-03 | Claude (auth race)   | Fixed prod 401s: token source set during AuthBridge render, isReady gate, 401 refresh-retry once, cache reset on auth change; 7 auth tests (24 client), 98 server unit          | Jatin: merge + Network check |
+| 2026-12-03 | Claude (deploy prep) | Diagnosed empty deploy (no `VITE_API_URL` in Vercel build); render.yaml, CORS regex, Clerk azp, auth user cache, wake-up retry, deploy docs; 98 unit + 30 int + 17 client tests | Jatin: deploy checklist      |
+| 2026-12-02 | Claude (8 PM run)    | Phase 1 done: trades/accounts CRUD, CSV import, demo seed + session, Trade History + Explore Demo on API; CI green                                                              | 2.1 pipelines                |
+| 2026-12-02 | Claude (restructure) | Monorepo: client/ + server/ (backend history kept via subtree), root CI, docs at root                                                                                           | 1.3 Trades CRUD              |
+| 2026-12-02 | Claude               | Phase 0 code scaffold; models 1.1; derive 1.2; 41 unit tests green; lint/typecheck/build green; 3 commits                                                                       | 1.3 Trades CRUD (8 PM)       |
+| 2026-12-02 | Claude (setup)       | Created AI context files; verified frontend repo facts                                                                                                                          | Start Phase 1                |

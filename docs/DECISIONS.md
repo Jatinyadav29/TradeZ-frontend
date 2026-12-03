@@ -24,6 +24,7 @@ Format: `ADR-n · date · decision — why`. Newest last. Status: accepted unles
 - **ADR-20 · 2026-12-03 · Render service defined in `render.yaml` (Blueprint), `autoDeploy: false`** — build settings live in the repo (the hand-typed `npm install` build never produced `dist/`); deploys still go through the CI deploy hook so only green `main` ships.
 - **ADR-21 · 2026-12-03 · CORS = exact `CORS_ORIGIN` list + optional anchored `CORS_ORIGIN_REGEX`; the same matcher checks Clerk `azp`** — Vercel preview URLs change per branch; Clerk's `authorizedParties` takes only a fixed list, so with a regex we check `azp` ourselves. Recommend including the Vercel scope in the regex so other people's projects can't match.
 - **ADR-22 · 2026-12-03 · Production client never falls back to `localhost`; only status-0 errors are retried** — a missing `VITE_API_URL` shows a banner; HTTP errors are real answers, retrying them hides bugs.
+- **ADR-23 · 2026-12-03 · API token source is registered synchronously in `<AuthBridge>`'s render (not an effect); a 401 with a Clerk session refreshes the token (`skipCache`) and retries once** — a parent renders before its children, so the token exists before any query fires (the effect version let child queries go out with no header in prod); chosen over a `window.Clerk` fallback because it keeps one source of truth that also covers the demo token and is testable with a mocked `useAuth`.
 
 ## Open
 
