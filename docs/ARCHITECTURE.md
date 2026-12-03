@@ -41,19 +41,23 @@ src/
   routes/              # v1 routers
   controllers/
   lib/                 # redis, cache, derive (pnl/rMultiple/session), csv
+  market/              # Phase 3: catalog, hours, status, store (memory|redis), binance, twelvedata, calendar, worker
+  realtime/            # Socket.IO quote gateway
+src/worker.ts          # standalone market worker (MARKET_WORKER=off on the API)
 scripts/seed.ts
 tests/{unit,integration}
 ```
 
 ## Data model
 
-| Collection      | Key fields                                                                                                                                                                                                                                                                                  | Indexes                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `users`         | clerkId, email, name, isDemo, settings{timezone='Asia/Kolkata', baseCurrency='USD', startingBalance}                                                                                                                                                                                        | clerkId unique                                                    |
-| `accounts`      | userId, name, type: personal\|prop\|paper, startingBalance, rules{dailyLossLimit, maxOverallLoss, profitTarget}, phase, isDefault, archived                                                                                                                                                 | userId; unique `{userId}` where isDefault (ADR-24)                |
-| `trades`        | userId, accountId, symbol, assetClass: forex\|crypto\|stock\|index\|commodity, side: long\|short, entryPrice, exitPrice, qty, stopLoss?, takeProfit?, fees=0, **pnl, rMultiple, session** (derived), openedAt, closedAt, setup?, tags[], notes?, source: manual\|csv\|paper, importBatchId? | `{userId,closedAt:-1}`, `{userId,symbol}`, `{accountId,closedAt}` |
-| `importBatches` | userId, accountId, status: preview\|committed, rows[], errors[], createdAt (TTL 24h while preview)                                                                                                                                                                                          | userId                                                            |
-| `insights`      | (Phase 4)                                                                                                                                                                                                                                                                                   | —                                                                 |
+| Collection        | Key fields                                                                                                                                                                                                                                                                                  | Indexes                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `users`           | clerkId, email, name, isDemo, settings{timezone='Asia/Kolkata', baseCurrency='USD', startingBalance}                                                                                                                                                                                        | clerkId unique                                                    |
+| `accounts`        | userId, name, type: personal\|prop\|paper, startingBalance, rules{dailyLossLimit, maxOverallLoss, profitTarget}, phase, isDefault, archived                                                                                                                                                 | userId; unique `{userId}` where isDefault (ADR-24)                |
+| `trades`          | userId, accountId, symbol, assetClass: forex\|crypto\|stock\|index\|commodity, side: long\|short, entryPrice, exitPrice, qty, stopLoss?, takeProfit?, fees=0, **pnl, rMultiple, session** (derived), openedAt, closedAt, setup?, tags[], notes?, source: manual\|csv\|paper, importBatchId? | `{userId,closedAt:-1}`, `{userId,symbol}`, `{accountId,closedAt}` |
+| `importBatches`   | userId, accountId, status: preview\|committed, rows[], errors[], createdAt (TTL 24h while preview)                                                                                                                                                                                          | userId                                                            |
+| `marketsnapshots` | key unique, data (last good quotes / candles / calendar / Twelve Data credits) — not user data                                                                                                                                                                                              | key unique                                                        |
+| `insights`        | (Phase 4)                                                                                                                                                                                                                                                                                   | —                                                                 |
 
 ### Derived fields — computed server-side on save, never trusted from client
 
@@ -65,19 +69,19 @@ tests/{unit,integration}
 
 All routes need a Clerk JWT except `/health` and `/demo/session`. Every query is scoped by `req.userId` in middleware.
 
-| Method   | Route                                                                                                                      | Phase |
-| -------- | -------------------------------------------------------------------------------------------------------------------------- | ----- |
-| GET      | `/health`                                                                                                                  | 0     |
-| POST     | `/demo/session` → short-lived signed demo token (own HS256 JWT, `sub=demoUserId`, 2h)                                      | 1     |
-| GET      | `/me` (upserts user + default account on first call)                                                                       | 0/1   |
-| GET/POST | `/accounts` · PATCH/DELETE `/accounts/:id`                                                                                 | 1     |
-| GET      | `/trades?symbol&side&from&to&result&tag&cursor&limit` (cursor = `closedAt_id`)                                             | 1     |
-| POST     | `/trades` · PATCH/DELETE `/trades/:id`                                                                                     | 1     |
-| POST     | `/trades/import` (multipart CSV → preview) · POST `/trades/import/:batchId/commit`                                         | 1     |
-| GET      | `/analytics/summary` · `/equity?range=1W\|1M\|3M\|ALL` · `/calendar?month=YYYY-MM` · `/by-asset` · `/by-session` · `/risk` | 2     |
-| GET      | `/market/quotes?class=forex\|crypto\|indices` (latest quote + 7-day sparkline, from the store, never a provider) | 3     |
-| GET      | `/market/calendar?range=today\|week` (events + local date/time in the user's timezone)                         | 3     |
-| WS       | Socket.IO on the same origin: `auth.token` in the handshake; `subscribe` / `unsubscribe` symbols → room `quotes:{symbol}`, event `quote` | 3 |
+| Method   | Route                                                                                                                                    | Phase |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| GET      | `/health`                                                                                                                                | 0     |
+| POST     | `/demo/session` → short-lived signed demo token (own HS256 JWT, `sub=demoUserId`, 2h)                                                    | 1     |
+| GET      | `/me` (upserts user + default account on first call)                                                                                     | 0/1   |
+| GET/POST | `/accounts` · PATCH/DELETE `/accounts/:id`                                                                                               | 1     |
+| GET      | `/trades?symbol&side&from&to&result&tag&cursor&limit` (cursor = `closedAt_id`)                                                           | 1     |
+| POST     | `/trades` · PATCH/DELETE `/trades/:id`                                                                                                   | 1     |
+| POST     | `/trades/import` (multipart CSV → preview) · POST `/trades/import/:batchId/commit`                                                       | 1     |
+| GET      | `/analytics/summary` · `/equity?range=1W\|1M\|3M\|ALL` · `/calendar?month=YYYY-MM` · `/by-asset` · `/by-session` · `/risk`               | 2     |
+| GET      | `/market/quotes?class=forex\|crypto\|indices` (latest quote + 7-day sparkline, from the store, never a provider)                         | 3     |
+| GET      | `/market/calendar?range=today\|week` (events + local date/time in the user's timezone)                                                   | 3     |
+| WS       | Socket.IO on the same origin: `auth.token` in the handshake; `subscribe` / `unsubscribe` symbols → room `quotes:{symbol}`, event `quote` | 3     |
 
 Demo user is **read-only** (writes return 403 `DEMO_READ_ONLY`).
 Error shape: `{ error: { code, message, details? } }`. Success: plain JSON; lists `{ items, nextCursor }`.
@@ -138,17 +142,22 @@ ForexFactory JSON ─► │ calendar (6 h)                                  ─
 
 Backend (`server/config/env.ts`, Zod-validated; Render values in `render.yaml`):
 
-| Var                     | Required | Notes                                                                                 |
-| ----------------------- | -------- | ------------------------------------------------------------------------------------- |
-| `PORT`                  | no       | default 4000; Render sets it                                                          |
-| `NODE_ENV`              | no       | `production` on Render                                                                |
-| `MONGODB_URI`           | yes      | include the db name (`…/tradez?…`), else Mongo uses `test` (startup warns)            |
-| `REDIS_URL`             | no       | `rediss://…` (Upstash); empty → in-memory cache                                       |
-| `CLERK_SECRET_KEY`      | yes      | same Clerk instance as `VITE_CLERK_PUBLISHABLE_KEY`                                   |
-| `CLERK_PUBLISHABLE_KEY` | no       | kept for parity                                                                       |
-| `DEMO_JWT_SECRET`       | yes      | ≥32 chars; Render generates it                                                        |
-| `CORS_ORIGIN`           | no       | exact origins, comma-separated, trailing `/` stripped; also Clerk authorized parties  |
-| `CORS_ORIGIN_REGEX`     | no       | extra origins (Vercel previews); anchored `^(?:…)$`; also checked against Clerk `azp` |
+| Var                     | Required | Notes                                                                                            |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------ |
+| `PORT`                  | no       | default 4000; Render sets it                                                                     |
+| `NODE_ENV`              | no       | `production` on Render                                                                           |
+| `MONGODB_URI`           | yes      | include the db name (`…/tradez?…`), else Mongo uses `test` (startup warns)                       |
+| `REDIS_URL`             | no       | `rediss://…` (Upstash); empty → in-memory cache                                                  |
+| `CLERK_SECRET_KEY`      | yes      | same Clerk instance as `VITE_CLERK_PUBLISHABLE_KEY`                                              |
+| `CLERK_PUBLISHABLE_KEY` | no       | kept for parity                                                                                  |
+| `DEMO_JWT_SECRET`       | yes      | ≥32 chars; Render generates it                                                                   |
+| `CORS_ORIGIN`           | no       | exact origins, comma-separated, trailing `/` stripped; also Clerk authorized parties             |
+| `CORS_ORIGIN_REGEX`     | no       | extra origins (Vercel previews); anchored `^(?:…)$`; also checked against Clerk `azp`            |
+| `MARKET_WORKER`         | no       | `inline` (default: feeds run in the API) or `off` (separate `npm run worker`, needs `REDIS_URL`) |
+| `TWELVE_DATA_API_KEY`   | no       | free key; empty → forex/ETF quotes `unavailable`, crypto still live                              |
+| `MARKET_POLL_MINUTES`   | no       | 5–240, default 15 (≈ 600 of 800 free credits/day)                                                |
+| `BINANCE_WS_URL`        | no       | default `wss://data-stream.binance.vision`                                                       |
+| `BINANCE_API_URL`       | no       | default `https://data-api.binance.vision`                                                        |
 
 Startup logs which vars are set (names only), the db name, cache kind and allowed CORS origins.
 `npm run seed` needs only `MONGODB_URI` (+ optional `REDIS_URL`).

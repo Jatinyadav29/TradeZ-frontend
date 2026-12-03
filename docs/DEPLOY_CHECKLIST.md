@@ -38,6 +38,7 @@ Environment values (both options):
 | `CLERK_PUBLISHABLE_KEY` | `pk_test_…` (same instance)                                                                                                                                    |
 | `CORS_ORIGIN`           | `https://trade-z-frontend.vercel.app` — exact Vercel origin, `https://`, no trailing slash; comma-separate several                                             |
 | `CORS_ORIGIN_REGEX`     | optional, for previews: `^https://trade-z-frontend-[a-z0-9-]+-<scope>\.vercel\.app$` (`<scope>` = last part of any preview URL, e.g. `jatinyadav29s-projects`) |
+| `TWELVE_DATA_API_KEY`   | free key from twelvedata.com → API Keys (forex + index ETFs). Empty → Market shows crypto only, forex/ETFs "Unavailable"                                       |
 
 - [ ] Deploy succeeds; log shows `env: … MONGODB_URI=set … CLERK_SECRET_KEY=set …`, `mongodb: connected, database "tradez"`, `cors: origins=[…]`
 - [ ] Copy the service URL: `https://<service>.onrender.com`
@@ -64,6 +65,7 @@ Environment values (both options):
 - [ ] Both keys from the **same** instance (Clerk → API keys shows the pair)
 - [ ] Development instance: nothing to configure for `*.vercel.app`
 - [ ] Every frontend origin you use (prod + previews) is covered by `CORS_ORIGIN` / `CORS_ORIGIN_REGEX`
+- [ ] Phase 3: `/app/market` shows live crypto (prices tick each second, no "Stale"), forex "Delayed" (or "Market closed" at weekends), and this week's calendar; the deploy log has `market: inline worker`
       on Render — the API rejects Clerk tokens from other origins (`azp` check)
 
 ## 7. Smoke test

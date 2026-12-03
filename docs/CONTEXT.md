@@ -22,7 +22,8 @@ Portfolio-ready after Phase 2. Owner: Jatin (BCA 2026, job applications from Dec
 - React 19 + Vite 7, **JavaScript (.jsx)**, Tailwind v4, shadcn, GSAP/Lenis, Recharts, React Router 7 (`createBrowserRouter`).
 - Auth: `@clerk/clerk-react`; `/app/*` wrapped in `src/Components/ProtectedRoute.jsx` (waits for `isReady`, else `RedirectToSignIn`); token wiring in `src/api/auth.jsx` (ADR-23). Env: `VITE_CLERK_PUBLISHABLE_KEY`.
 - State: TanStack Query for server data (`src/api/hooks`); Redux `uiSlice` for UI state only.
-- **Mock data:** dashboard/trades mocks removed in Phase 2. Still mocked: `src/Components/market/*` (Phase 3) and landing-page copy (Phase 5).
+- **Mock data:** dashboard/trades mocks removed in Phase 2; market mocks removed in Phase 3 (`src/Components/market/*` read `/market/*` + the quote socket). Still mocked: landing-page copy (Phase 5).
+- Market: `src/api/hooks/useMarket.js` (`useMarketQuotes`, `useEconomicCalendar`), `src/api/socket.js` (one Socket.IO connection, ref-counted symbol subscriptions, token re-sent on reconnect), adapters `toUiQuote` / `toUiCalendarEvent`.
 - Components still render the old trade shape `{ id, asset, type, entry, exit, pnl, status, date }`; `toUiTrade()` produces it from the API trade.
 - Dashboard numbers come from `/api/v1/analytics/*`; `src/api/adapters.js` maps API → component shapes.
 - Dashboard components: `StatsPanel`, `PerformanceChart`, `TradingObjectives`, `MonthlyPnL`, `TopAssets`, `OrderFlowPnL`.
@@ -32,10 +33,12 @@ Portfolio-ready after Phase 2. Owner: Jatin (BCA 2026, job applications from Dec
 
 ## Phase scope for current work
 
+- **Phase 3 — Live market:** market worker (Binance WS, Twelve Data poller, ForexFactory calendar), `/market/*`, Socket.IO quotes, Market Terminal on live data.
+
 - **Phase 1 — Real journal:** models, trades CRUD, CSV import, seed script, Explore Demo, wire Trade History.
 - **Phase 2 — Analytics:** aggregation pipelines, Redis cache, replace every dashboard mock, benchmarks.
 - Phase 0 (setup) is a prerequisite: its _code_ parts are done inside Phase 1's first step; _account_ parts (Atlas, Upstash, Render, Clerk secret) need Jatin.
 
 ## Out of scope until later phases
 
-Live market data (P3), AI insights + paper trading (P4), landing page cleanup + README/video (P5). Do not start them early.
+AI insights + paper trading (P4), landing page cleanup + README/video (P5). Do not start them early.
