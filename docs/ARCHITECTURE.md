@@ -57,7 +57,8 @@ tests/{unit,integration}
 | `trades`          | userId, accountId, symbol, assetClass: forex\|crypto\|stock\|index\|commodity, side: long\|short, entryPrice, exitPrice, qty, stopLoss?, takeProfit?, fees=0, **pnl, rMultiple, session** (derived), openedAt, closedAt, setup?, tags[], notes?, source: manual\|csv\|paper, importBatchId? | `{userId,closedAt:-1}`, `{userId,symbol}`, `{accountId,closedAt}` |
 | `importBatches`   | userId, accountId, status: preview\|committed, rows[], errors[], createdAt (TTL 24h while preview)                                                                                                                                                                                          | userId                                                            |
 | `marketsnapshots` | key unique, data (last good quotes / candles / calendar / Twelve Data credits) — not user data                                                                                                                                                                                              | key unique                                                        |
-| `insights`        | (Phase 4)                                                                                                                                                                                                                                                                                   | —                                                                 |
+| `insights`        | userId, accountId, statsHash, items[{title, body, severity: info\|warning\|good, metric}], source: ai\|rules, tradeCount, model?, promptVersion, usage{input, output, costUsd}?, latencyMs, generatedAt                                                                                     | `{userId,accountId,generatedAt:-1}`                               |
+| `paperpositions`  | userId, accountId (paper), symbol, side, qty, entryPrice, stopLoss?, takeProfit?, openedAt, status: open\|closed, closedAt?, exitPrice?, tradeId?                                                                                                                                           | `{userId,status,openedAt:-1}`                                     |
 
 ### Derived fields — computed server-side on save, never trusted from client
 
@@ -82,6 +83,9 @@ All routes need a Clerk JWT except `/health` and `/demo/session`. Every query is
 | GET      | `/market/quotes?class=forex\|crypto\|indices` (latest quote + 7-day sparkline, from the store, never a provider)                         | 3     |
 | GET      | `/market/calendar?range=today\|week` (events + local date/time in the user's timezone)                                                   | 3     |
 | WS       | Socket.IO on the same origin: `auth.token` in the handshake; `subscribe` / `unsubscribe` symbols → room `quotes:{symbol}`, event `quote` | 3     |
+| GET      | `/insights` (latest for the stats hash; generates if stale and under the daily cap; rate-limited)                                        | 4     |
+| POST     | `/paper/orders` `{symbol, side, qty, stopLoss?, takeProfit?}` → filled position at the live quote (409 if not live)                      | 4     |
+| GET      | `/paper/positions?status=open\|closed` · POST `/paper/positions/:id/close` → `{ position, trade, risk, alert? }`                         | 4     |
 
 Demo user is **read-only** (writes return 403 `DEMO_READ_ONLY`).
 Error shape: `{ error: { code, message, details? } }`. Success: plain JSON; lists `{ items, nextCursor }`.
@@ -138,6 +142,36 @@ ForexFactory JSON ─► │ calendar (6 h)                                  ─
 - Socket.IO: handshake token verified with the same code as `requireAuth` (Clerk or demo); origins checked with the
   CORS matcher; only catalog symbols can be subscribed.
 
+## AI insights (Phase 4)
+
+```
+pipelines (summary, by-asset, by-session, behaviour) ─► stats payload ─► canonical JSON ─► statsHash
+                                                                               │
+                         insights doc with same hash? ── yes ─► return it (no LLM call)
+                                                                               │ no
+                 under daily cap + ANTHROPIC_API_KEY? ── no ─► rule-based items
+                                                                               │ yes
+         Claude, fixed system prompt v{n}, stats JSON in, structured output ─► validate ─► store + return
+                                                     (invalid → retry once → rule-based)
+```
+
+- The model gets only the stats payload (no raw trades, no user identity) and never does maths. Output: 3–5
+  `{ title, body, severity, metric }`; `metric` is a dotted path that must exist in the payload (checked in code),
+  bodies may not contain buy/sell/entry advice. Fewer than 10 trades → a single "not enough data" item, no call.
+- Each generation stores model, prompt version, token usage, cost and latency (README numbers come from these).
+- Behaviour stats: longest win/loss streak, current streak, avg R of winners vs losers, win rate on the trade right
+  after a loss vs overall, best/worst weekday and session with ≥ 10 trades.
+
+## Paper trading (Phase 4)
+
+- Paper account: `type: paper`, $100,000, created on the first order (atomic upsert, same pattern as ADR-24).
+- `POST /paper/orders`: catalog crypto only, filled at the store's latest quote if its status is `live`
+  (else 409 `QUOTE_NOT_LIVE`); fees 0. Positions live in `paperpositions` (open), so the journal only holds closed trades.
+- Close: fill at the live quote → `createTrade` (`source: paper`, paper account) → analytics version bump as usual →
+  response carries the paper account's `/analytics/risk`; `alert` when `breached.daily` (ADR-33).
+- Client: order ticket on crypto rows + open positions with unrealised P&L from the quote socket; Dashboard stays on
+  the default account (ADR-8).
+
 ## Env vars
 
 Backend (`server/config/env.ts`, Zod-validated; Render values in `render.yaml`):
@@ -158,6 +192,9 @@ Backend (`server/config/env.ts`, Zod-validated; Render values in `render.yaml`):
 | `MARKET_POLL_MINUTES`   | no       | 5–240, default 15 (≈ 600 of 800 free credits/day)                                                |
 | `BINANCE_WS_URL`        | no       | default `wss://data-stream.binance.vision`                                                       |
 | `BINANCE_API_URL`       | no       | default `https://data-api.binance.vision`                                                        |
+| `ANTHROPIC_API_KEY`     | no       | Claude key for insights; empty → rule-based insights only                                        |
+| `INSIGHTS_DAILY_LIMIT`  | no       | LLM generations per user per day, default 5                                                      |
+| `LANGSMITH_API_KEY`     | no       | optional tracing of insight calls; empty → stored usage only                                     |
 
 Startup logs which vars are set (names only), the db name, cache kind and allowed CORS origins.
 `npm run seed` needs only `MONGODB_URI` (+ optional `REDIS_URL`).

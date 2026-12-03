@@ -33,6 +33,11 @@ Format: `ADR-n · date · decision — why`. Newest last. Status: accepted unles
 - **ADR-28 · 2026-12-03 · Twelve Data calls go through a credit budget (8/min, 800/day) and polls run only while the market is open; quotes/candles/calendar persist in `marketsnapshots`** — free Render sleeps and restarts often; without snapshots every wake would spend credits; a budget guard makes overspending impossible instead of unlikely.
 - **ADR-29 · 2026-12-03 · Quote socket requires the same token as the REST API (Clerk or demo), sent as Socket.IO `auth.token`** — the Market page is behind sign-in/demo anyway; one auth path keeps the socket from being an open relay.
 
+- **ADR-30 · 2026-12-03 · Insights LLM = Claude (`claude-opus-5-5`) through `@anthropic-ai/sdk` with structured output; no `ANTHROPIC_API_KEY` → rule-based insights only** — the plan names "an LLM API with structured output"; no other provider is in the repo. The model never sees raw trades or does maths: it rewrites a computed stats payload into 3–5 observations. Same pattern as Twelve Data: a missing key degrades a feature, never the API.
+- **ADR-31 · 2026-12-03 · Insights cached by `statsHash` (sha256 of canonical stats JSON) in `insights`; generation capped per user per day; every item must cite a metric path that exists in the payload, else retry once, then rules** — unchanged stats cost nothing; the cap bounds spend even if trades change all day; checking metrics in code stops invented numbers reaching the card.
+- **ADR-32 · 2026-12-03 · Paper trading: market orders on catalog crypto only, filled at the store's latest `live` quote (stale/unavailable → 409), in an auto-created paper account ($100,000); closing a position writes a normal Trade (`source: paper`) through the trade service** — crypto is the only live feed; one trade path keeps derive/analytics/cache invalidation identical; the paper account keeps practice P&L out of the default (real) account (ADR-8 model already has `type: paper`).
+- **ADR-33 · 2026-12-03 · Daily-loss "alert" = the close response carries the paper account's risk after the trade and an `alert` when the limit is reached; orders are not blocked** — the plan asks for an alert; a lock-out is a product rule nobody asked for yet.
+
 ## Open
 
 - Real index quotes (US30, NAS100, SPX500) need a paid provider plan — revisit if the project gets one.

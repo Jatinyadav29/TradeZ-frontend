@@ -1,16 +1,14 @@
 # Progress
 
-**Active phase:** Phase 3 — Live market (code-complete, PR #10 open, CI green)
-**Status:** Phases 0–2 deployed; Phase 3 code-complete on `phase-3-market` (PR open), needs `TWELVE_DATA_API_KEY` on Render · **Last updated:** 2026-12-03
+**Active phase:** Phase 4 — AI + paper trading (branch `phase-4-ai`)
+**Status:** Phases 0–3 merged (PR #10); Phase 4 task list written · **Last updated:** 2026-12-03
 
 ## Next action
 
-Jatin: review + merge PR #10 (Phase 3); add `TWELVE_DATA_API_KEY` (free, twelvedata.com) in Render; then open
-`/app/market` on prod (DEPLOY_CHECKLIST → Phase 3 line). If the deploy log says `no quote for SPY, DIA, QQQ`,
-the free plan has no ETFs either — tell the agent (fallback: hide the Indices tab or pick another source, new ADR).
+Agent: Phase 4, task 4.2 (insight stats payload + `statsHash`).
+Jatin (when convenient): add `TWELVE_DATA_API_KEY` in Render and open `/app/market` on prod (DEPLOY_CHECKLIST →
+Phase 3 line); for 4.4 an `ANTHROPIC_API_KEY` (console.anthropic.com) — without it insights stay rule-based.
 Still open from before: dedupe migration on prod + `/app/dashboard` Network check (Blockers).
-Agent (next session): fix anything the prod check finds; otherwise Phase 4, task 4.1 (write the Phase 4 task list
-from the plan doc first, as done for Phase 3).
 
 ## Blockers / needs Jatin
 
@@ -111,9 +109,24 @@ Design: ARCHITECTURE → Market data; ADR-26..29.
 - [x] 3.7 Client: market hooks + adapters + `useQuoteStream`; Watchlist, ticker and Economic Calendar read the API; stale indicator; tests
 - [x] 3.8 Phase review: docs, measured quote latency (end-to-end run of the built server), CI green, PR #10
 
-## Phases 4–5 — later (see plan doc)
+## Phase 4 — AI + paper trading (branch `phase-4-ai`)
 
-AI + paper trading · Polish and ship.
+Design: ARCHITECTURE → AI insights, Paper trading; ADR-30..33. Plan doc: "TradeZ Upgrade Plan" → AI insights, Phase 4.
+
+- [x] 4.1 Task list + design (this list, ARCHITECTURE sections, ADR-30..33)
+- [ ] 4.2 Stats payload: `buildInsightStats` from the existing pipelines + a behaviour pipeline (streaks, avg R winners vs losers, trades after a loss, weekday); canonical JSON → `statsHash`; tests on a fixed seed
+- [ ] 4.3 Rule-based insights (pure, ≥ 10-trade thresholds) + insight validator (Zod shape, `metric` must exist in the payload, no buy/sell advice)
+- [ ] 4.4 LLM insights: `@anthropic-ai/sdk`, structured output, versioned system prompt, retry once → rules; client injected (fake in tests); `Insight` model; `GET /insights` (hash cache, daily generation cap, rate limiter); demo allowed (seed hash is stable → one call)
+- [ ] 4.5 Client: AI Insight card on Dashboard (hook + adapter, "from your last N trades", AI vs rules label, empty/error states); tests
+- [ ] 4.6 Tracing: model, prompt version, tokens, cost and latency stored per generation; optional LangSmith when `LANGSMITH_API_KEY` is set
+- [ ] 4.7 Paper trading API: paper account (auto-created, $100K), `PaperPosition` model, `POST /paper/orders` (market, crypto, live quote only), `GET /paper/positions`, `POST /paper/positions/:id/close` → Trade `source: paper`; ownership + demo read-only tests
+- [ ] 4.8 Daily-loss alert: close returns the paper account's risk after the trade; breach → `alert` in the response
+- [ ] 4.9 Client: order ticket + open positions with live unrealised P&L (quote socket) on Market; breach toast; tests
+- [ ] 4.10 Phase review: docs, measured insight latency/cost, CI green, PR
+
+## Phase 5 — later (see plan doc)
+
+Polish and ship.
 
 ---
 
