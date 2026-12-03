@@ -21,6 +21,9 @@ Format: `ADR-n · date · decision — why`. Newest last. Status: accepted unles
 - **ADR-17 · 2026-12-02 · Fake leaderboard replaced by Asset Performance** — no real users to rank yet; a leaderboard needs opt-in.
 - **ADR-18 · 2026-12-02 · Drawdown measured on closed-trade equity from the running peak (peak ≥ starting balance)**; prop-style "max overall loss" uses current drawdown.
 - **ADR-19 · 2026-12-02 · Client smoke tests with Vitest + Testing Library on mocked API fixtures** — catches broken wiring without Clerk or a DB.
+- **ADR-20 · 2026-12-03 · Render service defined in `render.yaml` (Blueprint), `autoDeploy: false`** — build settings live in the repo (the hand-typed `npm install` build never produced `dist/`); deploys still go through the CI deploy hook so only green `main` ships.
+- **ADR-21 · 2026-12-03 · CORS = exact `CORS_ORIGIN` list + optional anchored `CORS_ORIGIN_REGEX`; the same matcher checks Clerk `azp`** — Vercel preview URLs change per branch; Clerk's `authorizedParties` takes only a fixed list, so with a regex we check `azp` ourselves. Recommend including the Vercel scope in the regex so other people's projects can't match.
+- **ADR-22 · 2026-12-03 · Production client never falls back to `localhost`; only status-0 errors are retried** — a missing `VITE_API_URL` shows a banner; HTTP errors are real answers, retrying them hides bugs.
 
 ## Open
 

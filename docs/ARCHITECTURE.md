@@ -20,7 +20,7 @@ API and worker never call each other; Redis is the only link.
 | -------- | ---------------------------------------------------------------------------------------- |
 | Frontend | existing React app + **TanStack Query** for server state (Redux stays for UI-only state) |
 | Auth     | Clerk — verify JWT in Express (`@clerk/express`)                                         |
-| API      | Node 20+, Express, TypeScript (strict), Zod                                              |
+| API      | Node 22, Express, TypeScript (strict), Zod                                               |
 | DB       | MongoDB Atlas + Mongoose                                                                 |
 | Cache    | Upstash Redis (`ioredis`)                                                                |
 | Tests    | Vitest, Supertest, mongodb-memory-server                                                 |
@@ -98,7 +98,34 @@ Error shape: `{ error: { code, message, details? } }`. Success: plain JSON; list
 - Equity is one point per local day; the client filters 1W/1M/3M by date.
 - `npm run bench` (CI job summary) measures pipelines with/without indexes and the dashboard with/without cache.
 
-## Env vars (backend)
+## Env vars
 
-`PORT, NODE_ENV, MONGODB_URI, REDIS_URL, CLERK_SECRET_KEY, CLERK_PUBLISHABLE_KEY, DEMO_JWT_SECRET, CORS_ORIGIN`
-Frontend adds: `VITE_API_URL`.
+Backend (`server/config/env.ts`, Zod-validated; Render values in `render.yaml`):
+
+| Var                     | Required | Notes                                                                                 |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------- |
+| `PORT`                  | no       | default 4000; Render sets it                                                          |
+| `NODE_ENV`              | no       | `production` on Render                                                                |
+| `MONGODB_URI`           | yes      | include the db name (`…/tradez?…`), else Mongo uses `test` (startup warns)            |
+| `REDIS_URL`             | no       | `rediss://…` (Upstash); empty → in-memory cache                                       |
+| `CLERK_SECRET_KEY`      | yes      | same Clerk instance as `VITE_CLERK_PUBLISHABLE_KEY`                                   |
+| `CLERK_PUBLISHABLE_KEY` | no       | kept for parity                                                                       |
+| `DEMO_JWT_SECRET`       | yes      | ≥32 chars; Render generates it                                                        |
+| `CORS_ORIGIN`           | no       | exact origins, comma-separated, trailing `/` stripped; also Clerk authorized parties  |
+| `CORS_ORIGIN_REGEX`     | no       | extra origins (Vercel previews); anchored `^(?:…)$`; also checked against Clerk `azp` |
+
+Startup logs which vars are set (names only), the db name, cache kind and allowed CORS origins.
+`npm run seed` needs only `MONGODB_URI` (+ optional `REDIS_URL`).
+
+Frontend (`client/.env.example`, inlined at build time): `VITE_API_URL` (required in production builds —
+missing → red banner, never a localhost fallback), `VITE_CLERK_PUBLISHABLE_KEY`.
+
+## Deployment
+
+- Render web service from `render.yaml` (rootDir `server`, `npm ci --include=dev && npm run build`, `npm start`,
+  health `/api/v1/health`, Node 22). `autoDeploy: false`; CI calls `RENDER_DEPLOY_HOOK` after tests on `main`.
+- Vercel project, Root Directory `client`, settings in `client/vercel.json` (SPA rewrite, immutable `/assets/*`,
+  security headers).
+- Auth middleware caches `clerkId → userId` for 10 min (`uid:clerk:{clerkId}`), so only a user's first request upserts.
+- Client: GETs time out at 15 s; status 0 (no response) is the only error TanStack Query retries (backoff 1–10 s, 6×),
+  with a "Server is waking up, retrying…" overlay — free Render instances sleep.
