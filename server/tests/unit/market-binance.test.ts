@@ -167,3 +167,21 @@ describe("fetchBinanceCandles", () => {
     ).rejects.toThrow(/451/);
   });
 });
+
+describe("BinanceStream defaults", () => {
+  it("undefined options fall back to defaults (regression: wsFactory: undefined broke the real worker)", () => {
+    const logs: string[] = [];
+    const stream = new BinanceStream({
+      wsUrl: "ws://127.0.0.1:9",
+      instruments: instrumentsFrom("binance"),
+      onQuote: () => undefined,
+      wsFactory: undefined,
+      throttleMs: undefined,
+      log: (m) => logs.push(m),
+    });
+    stream.start();
+    expect(stream.connects).toBe(1);
+    expect(logs.join("\n")).not.toMatch(/connect failed/);
+    stream.stop();
+  });
+});

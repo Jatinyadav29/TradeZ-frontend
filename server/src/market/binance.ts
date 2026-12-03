@@ -61,13 +61,14 @@ export class BinanceStream {
   connects = 0;
 
   constructor(opts: BinanceStreamOptions) {
+    // `??` rather than spread defaults: a caller passing `wsFactory: undefined` must still get the default.
     this.o = {
-      wsFactory: defaultWsFactory,
-      throttleMs: 1_000,
-      silenceMs: 30_000,
-      now: Date.now,
-      log: (m) => console.log(`[market:binance] ${m}`),
       ...opts,
+      wsFactory: opts.wsFactory ?? defaultWsFactory,
+      throttleMs: opts.throttleMs ?? 1_000,
+      silenceMs: opts.silenceMs ?? 30_000,
+      now: opts.now ?? Date.now,
+      log: opts.log ?? ((m) => console.log(`[market:binance] ${m}`)),
     };
     this.bySource = new Map(opts.instruments.map((i) => [i.providerSymbol, i]));
   }

@@ -54,25 +54,38 @@ function tryDemoToken(token: string, secret: string): DemoClaims | null {
   }
 }
 
-export function requireAuth({ verifyClerkToken, demoSecret }: AuthOptions): RequestHandler {
+export interface AuthContext {
+  userId: Types.ObjectId;
+  isDemo: boolean;
+}
+
+/**
+ * Token → user, shared by the REST middleware and the quote socket (ADR-29). Throws 401 AppError.
+ */
+export async function authenticateToken(
+  token: string,
+  { verifyClerkToken, demoSecret }: AuthOptions,
+): Promise<AuthContext> {
+  const demo = tryDemoToken(token, demoSecret);
+  if (demo) {
+    if (!Types.ObjectId.isValid(demo.sub)) throw AppError.unauthorized("Invalid demo token");
+    return { userId: new Types.ObjectId(demo.sub), isDemo: true };
+  }
+
+  let identity: ClerkIdentity;
+  try {
+    identity = await verifyClerkToken(token);
+  } catch {
+    throw AppError.unauthorized("Invalid or expired token");
+  }
+  return { userId: await resolveClerkUserId(identity), isDemo: false };
+}
+
+export function requireAuth(opts: AuthOptions): RequestHandler {
   return async (req, _res, next) => {
     const token = readBearer(req.headers.authorization);
     if (!token) throw AppError.unauthorized();
-
-    const demo = tryDemoToken(token, demoSecret);
-    if (demo) {
-      if (!Types.ObjectId.isValid(demo.sub)) throw AppError.unauthorized("Invalid demo token");
-      req.auth = { userId: new Types.ObjectId(demo.sub), isDemo: true };
-      return next();
-    }
-
-    let identity: ClerkIdentity;
-    try {
-      identity = await verifyClerkToken(token);
-    } catch {
-      throw AppError.unauthorized("Invalid or expired token");
-    }
-    req.auth = { userId: await resolveClerkUserId(identity), isDemo: false };
+    req.auth = await authenticateToken(token, opts);
     next();
   };
 }
