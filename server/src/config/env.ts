@@ -1,4 +1,10 @@
+import { existsSync } from "node:fs";
 import { z } from "zod";
+
+// Load server/.env for local runs (Render/CI inject real env vars; tests use defaults below).
+if (process.env.NODE_ENV !== "test" && existsSync(".env")) {
+  process.loadEnvFile(".env");
+}
 
 const isTest = process.env.NODE_ENV === "test";
 
